@@ -23,26 +23,39 @@ const SESS0={
  push:{n:'Push',sub:'Pecs, épaules, triceps',ex:['devIncline','devCouche','devMil','elevLat','triPoulie','extTri']},
  pull:{n:'Pull',sub:'Dos et biceps',ex:['tirage','rowingUni','rowingPenche','pullBras','curlAlterne','curlMarteau']},
  legs:{n:'Jambes',sub:'Cuisses, mollets, abdos',ex:['gobletSquat','rdl','fenteBulgare','mollets','crunchPoulie','planche']}};
+const RECETTE="Un repas léger, à prendre quand la fenêtre s'ouvre :\n- 1 cuillère à soupe rase de cacao pur sans sucre\n- 1 cuillère à soupe de poudre de baobab\n- 1/2 cuillère à café de moringa la première semaine, puis 1\n- 1 banane ou 2 dattes pour sucrer\n- 300 ml de lait ou d'eau tiède\nMixe le tout. Si tu prends un traitement (tension, diabète, thyroïde, anticoagulant), demande à ton médecin avant le moringa.";
+const BOISSON={id:'boisson',rt:'m',n:'Boisson cacao, moringa, baobab',ic:'cup',min:5,fx:'open',note:RECETTE};
+const REPAS={id:'repas',rt:'s',n:'Dernier repas à l\'heure',ic:'leaf',min:0,fx:'close',note:'Après cette heure : eau, tisane ou thé sans sucre seulement.'};
 const HAB0=[
  {id:'reveil',rt:'m',n:'Réveil à 5h00',ic:'sun',min:0,note:'Pied par terre dès la sonnerie. Coche avant 5h20 pour gagner 5 XP de plus.'},
  {id:'medit',rt:'m',n:'Méditation',ic:'lotus',min:10,tool:'timer'},
  {id:'wim',rt:'m',n:'Respiration Wim Hof',ic:'wind',min:12,tool:'wim'},
  {id:'froid',rt:'m',n:'Bain glacé',ic:'ice',min:3,tool:'timer',note:'Respire normalement dans l\'eau. Garde toujours plusieurs minutes entre la respiration Wim Hof et le bain, et sors si tu te sens mal.'},
- {id:'boisson',rt:'m',n:'Boisson du matin',ic:'cup',min:5,note:'Cacao, moringa, baobab. Écris ici ta recette et tes quantités.'},
  {id:'jm',rt:'m',n:'Journal du matin',ic:'pen',min:10,auto:'journal'},
  {id:'lm',rt:'m',n:'Lecture',ic:'book',min:15,tool:'timer'},
  {id:'sport',rt:'m',n:'Séance de gym',ic:'bell',min:60,auto:'gym',days:[1,3,5]},
  {id:'soleil',rt:'m',n:'Bain de soleil',ic:'leaf',min:30,tool:'timer',bonus:true},
+ {...BOISSON},
+ {...REPAS},
  {id:'js',rt:'s',n:'Journal du soir',ic:'pen',min:10,auto:'journal'},
  {id:'ls',rt:'s',n:'Lecture',ic:'book',min:20,tool:'timer'},
  {id:'resp',rt:'s',n:'Respiration calme',ic:'wind',min:5,tool:'pace'},
  {id:'dodo',rt:'s',n:'Au lit à 22h30 max',ic:'bed',min:0}];
-const fresh=()=>({v:1,created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
+const fresh=()=>({v:2,fast:11,created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
  gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
  journal:[],reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
 let S;
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));S=r&&r.v?norm(r):fresh()}catch(e){S=fresh()}}
-function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o.gym.step={...f.gym.step,...(r.gym||{}).step};o.set={...f.set,...r.set};return o}
+function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o.gym.step={...f.gym.step,...(r.gym||{}).step};o.set={...f.set,...r.set};
+ if(r.v<2){o.v=2;const i=o.habits.findIndex(h=>h.id==='boisson');
+  if(i>=0){const h=o.habits.splice(i,1)[0];h.fx='open';if(h.n==='Boisson du matin')h.n=BOISSON.n;if(!h.note||h.note.startsWith('Cacao, moringa, baobab. Écris ici'))h.note=RECETTE;let j=o.habits.length;while(j&&o.habits[j-1].rt!=='m')j--;o.habits.splice(j,0,h)}
+  if(!o.habits.some(h=>h.id==='repas')){const j=o.habits.findIndex(h=>h.rt==='s');o.habits.splice(j<0?o.habits.length:j,0,{...REPAS})}}
+ return o}
+// ── Jeûne 16 h : fenêtre de repas de 8 h à partir de S.fast
+const hh=n=>pad(n%24)+'h00';
+function fasting(){const d=now(),m=d.getHours()*60+d.getMinutes(),a=S.fast*60,b=a+480;
+ if(m>=a&&m<b)return{eat:true,left:b-m,p:(m-a)/480};const l=((a-m)+1440)%1440;return{eat:false,left:l,p:(960-l)/960}}
+const dur=m=>m>=60?Math.floor(m/60)+' h '+pad(m%60):m+' min';
 let saveFail=false;
 function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));saveFail=false}catch(e){saveFail=true;toast('Mémoire du téléphone pleine : exporte tes données dans les réglages.')}Cloud.dirty()}
 

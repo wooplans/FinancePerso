@@ -33,7 +33,7 @@ Rends : texte (transcription fidèle de tout ce qui est lisible, sans corriger n
    const f=habOf(k).filter(h=>d.c[h.id]).map(h=>h.n+(h.rt==='s'?' (soir)':'')),m=habOf(k).filter(h=>!d.c[h.id]&&!h.bonus).map(h=>h.n+(h.rt==='s'?' (soir)':''));L.push(`${fdate(k)} : ${d.p||0} % ; fait : ${f.join(', ')||'rien'} ; manqué : ${m.join(', ')||'rien'}`)}
   const g=S.gym.log.filter(l=>inWeek(l.date,w)).map(l=>`${fdate(l.date)} : ${S.gym.sess[l.s]?.n||l.s}, ${l.min} min, ${Object.entries(l.ex).map(([i,x])=>`${EX[i]?.n} ${x.w?x.w+' kg ':''}${x.r.join('/')}${x.f?' ('+x.f+')':''}`).join(' ; ')}`);
   const q=questsOf(w).map(q=>`${q.t} : ${qDone(q,w)}/${q.x}`),s=streak();
-  return`ROUTINES (objectif ${S.goal} % par jour)\n${L.join('\n')}\n\nGYM\n${g.join('\n')||'aucune séance'}\n\nQUÊTES DE LA SEMAINE\n${q.join('\n')}\n\nSÉRIE : ${s.n} jours, record ${s.best}`;
+  return`JEÛNE 16 H : fenêtre de repas de ${hh(S.fast)} à ${hh(S.fast+8)}\n\nROUTINES (objectif ${S.goal} % par jour)\n${L.join('\n')}\n\nGYM\n${g.join('\n')||'aucune séance'}\n\nQUÊTES DE LA SEMAINE\n${q.join('\n')}\n\nSÉRIE : ${s.n} jours, record ${s.best}`;
  },
  async week(w){
   const J=S.journal.filter(j=>inWeek(j.date,w)&&j.text).sort((a,b)=>a.date<b.date?-1:1).map(j=>`[${fdate(j.date)}, ${j.mo==='m'?'matin':'soir'}]\n${j.text}`).join('\n\n');
