@@ -1,0 +1,146 @@
+// Données, règles du jeu, sauvegarde
+const KEY='lifeos_v1';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const kg=n=>n==null?'—':String(Math.round(n*100)/100).replace('.',',')+' kg';
+const nb=n=>Math.round(n).toLocaleString('fr-FR');
+
+// ── Dates. La journée de l'app se termine à 3 h du matin.
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const now=()=>new Date();
+const today=()=>ymd(new Date(now()-3*36e5));
+const D=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12)};
+const plus=(k,n)=>{const d=D(k);d.setDate(d.getDate()+n);return ymd(d)};
+const dow=k=>D(k).getDay()||7;
+const monday=k=>plus(k,1-dow(k));
+const diff=(a,b)=>Math.round((D(b)-D(a))/864e5);
+const JL=['','Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+const fdate=(k,o={weekday:'long',day:'numeric',month:'long'})=>D(k).toLocaleDateString('fr-FR',o);
+
+const SESS0={
+ push:{n:'Push',sub:'Pecs, épaules, triceps',ex:['devIncline','devCouche','devMil','elevLat','triPoulie','extTri']},
+ pull:{n:'Pull',sub:'Dos et biceps',ex:['tirage','rowingUni','rowingPenche','pullBras','curlAlterne','curlMarteau']},
+ legs:{n:'Jambes',sub:'Cuisses, mollets, abdos',ex:['gobletSquat','rdl','fenteBulgare','mollets','crunchPoulie','planche']}};
+const HAB0=[
+ {id:'reveil',rt:'m',n:'Réveil à 5h00',ic:'sun',min:0,note:'Pied par terre dès la sonnerie. Coche avant 5h20 pour gagner 5 XP de plus.'},
+ {id:'medit',rt:'m',n:'Méditation',ic:'lotus',min:10,tool:'timer'},
+ {id:'wim',rt:'m',n:'Respiration Wim Hof',ic:'wind',min:12,tool:'wim'},
+ {id:'froid',rt:'m',n:'Bain glacé',ic:'ice',min:3,tool:'timer',note:'Respire normalement dans l\'eau. Garde toujours plusieurs minutes entre la respiration Wim Hof et le bain, et sors si tu te sens mal.'},
+ {id:'boisson',rt:'m',n:'Boisson du matin',ic:'cup',min:5,note:'Cacao, moringa, baobab. Écris ici ta recette et tes quantités.'},
+ {id:'jm',rt:'m',n:'Journal du matin',ic:'pen',min:10,auto:'journal'},
+ {id:'lm',rt:'m',n:'Lecture',ic:'book',min:15,tool:'timer'},
+ {id:'sport',rt:'m',n:'Séance de gym',ic:'bell',min:60,auto:'gym',days:[1,3,5]},
+ {id:'soleil',rt:'m',n:'Bain de soleil',ic:'leaf',min:30,tool:'timer',bonus:true},
+ {id:'js',rt:'s',n:'Journal du soir',ic:'pen',min:10,auto:'journal'},
+ {id:'ls',rt:'s',n:'Lecture',ic:'book',min:20,tool:'timer'},
+ {id:'resp',rt:'s',n:'Respiration calme',ic:'wind',min:5,tool:'pace'},
+ {id:'dodo',rt:'s',n:'Au lit à 22h30 max',ic:'bed',min:0}];
+const fresh=()=>({v:1,created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
+ gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
+ journal:[],reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
+let S;
+function load(){try{const r=JSON.parse(localStorage.getItem(KEY));S=r&&r.v?norm(r):fresh()}catch(e){S=fresh()}}
+function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o.gym.step={...f.gym.step,...(r.gym||{}).step};o.set={...f.set,...r.set};return o}
+let saveFail=false;
+function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));saveFail=false}catch(e){saveFail=true;toast('Mémoire du téléphone pleine : exporte tes données dans les réglages.')}Cloud.dirty()}
+
+// ── Photos (restent sur le téléphone)
+const Ph={db:null,open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open('lifeos',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
+ async tx(m,f){const d=await this.open();return new Promise((ok,ko)=>{const t=d.transaction('ph',m),q=f(t.objectStore('ph'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error)})},
+ put(k,v){return this.tx('readwrite',s=>s.put(v,k))},get(k){return this.tx('readonly',s=>s.get(k))},del(k){return this.tx('readwrite',s=>s.delete(k))}};
+
+// ── Habitudes et journées
+const applies=(h,k)=>!h.days||h.days.includes(dow(k));
+const habOf=(k,rt)=>S.habits.filter(h=>(!rt||h.rt===rt)&&applies(h,k));
+const day=k=>S.days[k]||(S.days[k]={c:{}});
+const isDone=(k,id)=>!!(S.days[k]&&S.days[k].c[id]);
+function recalc(k){
+  const d=S.days[k];if(!d)return;
+  const f=rt=>{const l=habOf(k,rt).filter(h=>!h.bonus);return[l.filter(h=>d.c[h.id]).length,l.length]};
+  const[a,A]=f('m'),[b,B]=f('s');
+  d.p=A+B?Math.round((a+b)/(A+B)*100):0;d.fm=A>0&&a===A;d.fs=B>0&&b===B;
+}
+function setHab(k,id,on){
+  const d=day(k),h=S.habits.find(x=>x.id===id);if(!h)return 0;
+  if(on){let xp=10;const t=now();if(id==='reveil'&&k===today()&&(t.getHours()<5||(t.getHours()===5&&t.getMinutes()<=20)))xp=15;d.c[id]=[Date.now(),xp];recalc(k);return xp}
+  delete d.c[id];recalc(k);return 0;
+}
+const autoHab=(k,kind,rt)=>{const h=S.habits.find(x=>x.auto===kind&&(!rt||x.rt===rt));if(h&&!isDone(k,h.id)){setHab(k,h.id,true)}};
+
+// ── Séries et jokers : recalculés depuis l'historique
+function streak(){
+  let n=0,jk=1,best=0,run=0;const st={},t=today();
+  for(let k=S.created;k<=t;k=plus(k,1)){
+    const ok=(S.days[k]?.p||0)>=S.goal;
+    if(ok){n++;run++;st[k]='ok';if(run%7===0)jk=Math.min(3,jk+1)}
+    else if(k===t)st[k]='now';
+    else if(k===S.created)st[k]='rate';
+    else if(jk>0&&n>0){jk--;run=0;st[k]='joker'}
+    else{n=0;run=0;st[k]='rate'}
+    best=Math.max(best,n);
+  }
+  return{n,jk,best,st,toJoker:7-run%7};
+}
+// ── XP
+const need=n=>150+(n-1)*75;
+function xp(){
+  let x=0;for(const k in S.days){const d=S.days[k];for(const i in d.c)x+=d.c[i][1]||10;if(d.fm)x+=20;if(d.fs)x+=15}
+  S.gym.log.forEach(l=>x+=l.xp||60);x+=S.journal.length*10+Object.keys(S.reports).length*40;
+  for(const w in S.quests)S.quests[w].forEach(q=>{if(qDone(q,w)>=q.x)x+=40});
+  return x;
+}
+function level(x=xp()){let n=1;while(x>=need(n)){x-=need(n);n++}return{n,in:x,of:need(n),r:[...RANGS].reverse().find(r=>n>=r[0])[1]}}
+const RANGS=[[1,'Éveillé'],[3,'Marcheur'],[6,'Éclaireur'],[10,'Forgeron'],[15,'Guerrier'],[20,'Champion'],[30,'Maître'],[40,'Légende']];
+// ── Quêtes de la semaine
+const Q0=[{id:'g',t:'3 séances de gym',x:3,k:'gym'},{id:'j',t:'8 pages de journal',x:8,k:'journal'},{id:'n',t:'Une randonnée ou une grande marche',x:1,k:'main',d:[]}];
+const questsOf=w=>S.quests[w]||(S.quests[w]=JSON.parse(JSON.stringify(Q0)));
+const inWeek=(k,w)=>k>=w&&k<=plus(w,6);
+function qDone(q,w){return q.k==='gym'?S.gym.log.filter(l=>inWeek(l.date,w)).length:q.k==='journal'?S.journal.filter(j=>inWeek(j.date,w)).length:(q.d||[]).length}
+// ── Badges
+function badges(){
+  const s=streak(),L=S.gym.log,gain=Object.values(S.gym.w).reduce((a,w)=>a+Math.max(0,(w.cur||0)-(w.start||0)),0),cnt=id=>Object.values(S.days).filter(d=>d.c[id]).length;
+  return[['fire','Première flamme','3 jours de série',s.best,3],['fire','Semaine parfaite','7 jours de série',s.best,7],['fire','Inarrêtable','30 jours de série',s.best,30],
+  ['sun','Lève-tôt','10 réveils à l\'heure',cnt('reveil'),10],['ice','Sang froid','10 bains glacés',cnt('froid'),10],['lotus','Esprit calme','20 méditations',cnt('medit'),20],
+  ['bell','Premier fer','1 séance de gym',L.length,1],['bell','Force de frappe','12 séances de gym',L.length,12],['bars','Surcharge','+20 kg cumulés',gain,20],
+  ['pen','Plume','10 pages de journal',S.journal.length,10],['map','Stratège','4 bilans de semaine',Object.keys(S.reports).length,4],['bike','Deux roues','10 trajets à vélo',L.filter(l=>l.bike).length,10]].map(b=>({ic:b[0],n:b[1],d:b[2],v:Math.min(b[3],b[4]),x:b[4],ok:b[3]>=b[4]}));
+}
+// ── Gym
+const stepOf=e=>e.t==='cable'?S.gym.step.cable:S.gym.step.db;
+const maxOf=e=>e.t==='cable'?S.gym.step.cmax:S.gym.step.max;
+const lastOf=id=>{for(let i=S.gym.log.length-1;i>=0;i--){const x=S.gym.log[i].ex[id];if(x&&x.r.length)return{...x,date:S.gym.log[i].date}}return null};
+function advice(id){
+  const e=EX[id],l=lastOf(id),w=S.gym.w[id];if(!l||e.t==='bw'||!w||w.cur==null)return null;
+  if(l.w!==w.cur)return null;
+  const full=l.r.length>=e.s,top=full&&l.r.every(r=>r>=e.hi),low=full&&l.r.every(r=>r>=e.lo),st=stepOf(e);
+  if((top&&l.f!=='dur')||(low&&l.f==='facile')){
+    if(w.cur+st>maxOf(e))return{max:true,t:'Tu es au maximum du matériel. Ralentis la descente à 3 secondes ou ajoute des répétitions.'};
+    return{w:Math.round((w.cur+st)*100)/100,t:top?`Tu as atteint ${e.hi} ${e.u} partout la dernière fois.`:'Tu as trouvé ça facile la dernière fois.'};
+  }
+  if(l.f==='dur'&&l.r.some(r=>r<e.lo)&&w.cur-st>0)return{w:Math.round((w.cur-st)*100)/100,down:true,t:`Tu es passé sous ${e.lo} ${e.u} la dernière fois.`};
+  return null;
+}
+const nextSess=()=>{const t=today(),done=S.gym.log.some(l=>l.date===t);for(let i=done?1:0;i<8;i++){const k=plus(t,i),s=S.gym.plan[dow(k)];if(s)return{k,s}}return null};
+function setPlan(d,s){if(s)S.gym.plan[d]=s;else delete S.gym.plan[d];const h=S.habits.find(x=>x.auto==='gym');if(h)h.days=Object.keys(S.gym.plan).map(Number).sort();recalc(today())}
+
+// ── Sauvegarde en ligne chiffrée
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const zip=async(u,C)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(C)).arrayBuffer());
+const Cloud={t:null,busy:false,
+ get code(){return localStorage.getItem('lifeos_code')||''},get last(){return+localStorage.getItem('lifeos_sync')||0},
+ on(){return!!(CLOUD.url&&this.code)},
+ clean:s=>s.toUpperCase().replace(/[^A-Z2-7]/g,''),show:c=>c.match(/.{1,4}/g).join('-'),
+ make(){const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';return[...crypto.getRandomValues(new Uint8Array(24))].map(b=>A[b&31]).join('')},
+ async keys(code){const e=new TextEncoder(),h=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',e.encode(t+':'+code)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const k=await crypto.subtle.digest('SHA-256',e.encode('cle:'+code));return{id:await h('id'),tok:await h('jeton'),key:await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt'])}},
+ async rpc(f,b){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:CLOUD.key,'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error('Sauvegarde refusée ('+r.status+')');return r.status===204?null:r.json()},
+ dirty(){if(!this.on())return;clearTimeout(this.t);this.t=setTimeout(()=>this.push().catch(()=>{}),15000)},
+ async push(){if(!this.on()||this.busy)return;this.busy=true;clearTimeout(this.t);try{
+   const stamp=S.upd,k=await this.keys(this.code),iv=crypto.getRandomValues(new Uint8Array(12)),z=await zip(new TextEncoder().encode(JSON.stringify(S)),new CompressionStream('gzip')),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,z));
+   await this.rpc('lifeos_save',{p_id:k.id,p_token:k.tok,p_data:b64(iv)+'.'+b64(c)});localStorage.setItem('lifeos_sync',Date.now());localStorage.setItem('lifeos_syncupd',stamp)}finally{this.busy=false}},
+ stale(){return this.on()&&S.upd>(+localStorage.getItem('lifeos_syncupd')||0)},
+ async pull(code){const k=await this.keys(code),d=await this.rpc('lifeos_load',{p_id:k.id,p_token:k.tok});if(!d)throw new Error('Aucune sauvegarde pour ce code. Vérifie les caractères.');
+   const[i,c]=d.split('.'),z=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(i)},k.key,ub64(c)));return norm(JSON.parse(new TextDecoder().decode(await zip(z,new DecompressionStream('gzip')))))}
+};
