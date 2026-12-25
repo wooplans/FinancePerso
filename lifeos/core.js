@@ -43,7 +43,7 @@ const HAB0=[
  {id:'dodo',rt:'s',n:'Au lit à 22h30 max',ic:'bed',min:0}];
 const fresh=()=>({v:2,fast:11,created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
  gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
- journal:[],reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
+ journal:[],jours:{},reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
 let S;
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));S=r&&r.v?norm(r):fresh()}catch(e){S=fresh()}}
 function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o.gym.step={...f.gym.step,...(r.gym||{}).step};o.set={...f.set,...r.set};
@@ -57,7 +57,7 @@ function fasting(){const d=now(),m=d.getHours()*60+d.getMinutes(),a=S.fast*60,b=
  if(m>=a&&m<b)return{eat:true,left:b-m,p:(m-a)/480};const l=((a-m)+1440)%1440;return{eat:false,left:l,p:(960-l)/960}}
 const dur=m=>m>=60?Math.floor(m/60)+' h '+pad(m%60):m+' min';
 let saveFail=false;
-function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));saveFail=false}catch(e){saveFail=true;toast('Mémoire du téléphone pleine : exporte tes données dans les réglages.')}Cloud.dirty()}
+function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));saveFail=false}catch(e){saveFail=true;toast('Mémoire du téléphone pleine : exporte tes données dans les réglages.')}Cloud.dirty();Lien.dirty()}
 
 // ── Photos (restent sur le téléphone)
 const Ph={db:null,open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open('lifeos',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))},
@@ -97,10 +97,12 @@ function streak(){
   return{n,jk,best,st,toJoker:7-run%7};
 }
 // ── XP
+// 10 XP par entrée de journal, 5 entrées par jour au plus
+function jxp(){const c={};S.journal.forEach(j=>c[j.date]=(c[j.date]||0)+1);return Object.values(c).reduce((a,n)=>a+Math.min(5,n)*10,0)}
 const need=n=>150+(n-1)*75;
 function xp(){
   let x=0;for(const k in S.days){const d=S.days[k];for(const i in d.c)x+=d.c[i][1]||10;if(d.fm)x+=20;if(d.fs)x+=15}
-  S.gym.log.forEach(l=>x+=l.xp||60);x+=S.journal.length*10+Object.keys(S.reports).length*40;
+  S.gym.log.forEach(l=>x+=l.xp||60);x+=jxp()+Object.keys(S.reports).length*40;
   for(const w in S.quests)S.quests[w].forEach(q=>{if(qDone(q,w)>=q.x)x+=40});
   return x;
 }

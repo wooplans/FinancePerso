@@ -55,7 +55,7 @@ function vJour(){
   <div class="hud"><div class="row sp" style="margin-bottom:8px"><div class="f" style="font-size:20px">Niveau ${l.n}, ${l.r}</div><div class="row" style="gap:16px"><span class="stat" aria-label="Série de ${s.n} jours">${ico('fire',22)}${s.n}</span><span class="stat" aria-label="${s.jk} jokers">${ico('shield',22)}${s.jk}</span></div></div>${xpBar(l)}<div class="row sp sm mu" style="margin-top:6px"><span>${l.in} / ${l.of} XP</span><span>${s.jk<3?`Joker dans ${s.toJoker} jour${s.toJoker>1?'s':''} validé${s.toJoker>1?'s':''}`:'Jokers au maximum'}</span></div></div>
   <main style="padding-top:14px">
   ${repDue?`<button class="b gold" data-a="bilan" data-w="${repDue}" style="margin-bottom:14px">${ico('map',24,'#2b2107','#a77b1f')}Ouvrir le bilan de la semaine</button>`:''}
-  ${k!==t?`<div class="tip cold row sp" style="margin-bottom:12px"><span>${esc(fdate(k))}${ed?' : tu peux encore corriger.':' : lecture seule.'}</span><button class="lk" data-a="voirjour" data-k="${t}">Aujourd'hui</button></div>`:''}
+  ${rappel()}${k!==t?`<div class="tip cold row sp" style="margin-bottom:12px"><span>${esc(fdate(k))}${ed?' : tu peux encore corriger.':' : lecture seule.'}</span><button class="lk" data-a="voirjour" data-k="${t}">Aujourd'hui</button></div>`:''}
   <div class="seg"><button data-a="rt" data-r="m" aria-pressed="${rt==='m'}">Matin ${habOf(k,'m').filter(h=>d.c[h.id]).length}/${habOf(k,'m').length}</button><button data-a="rt" data-r="s" aria-pressed="${rt==='s'}">Soir ${habOf(k,'s').filter(h=>d.c[h.id]).length}/${habOf(k,'s').length}</button></div>
   <div class="row sp mt sm mu"><span>${rest.length?`Reste ${min?min+' min, ':''}${rest.length} à cocher`:L.length?'Routine complète, bravo.':'Rien de prévu.'}</span><span>Journée ${d.p||0} % (objectif ${S.goal} %)</span></div>
   <div class="bar t" style="margin-top:6px"><i style="width:${Math.min(100,d.p||0)}%"></i></div>
@@ -121,19 +121,21 @@ function endSess(d){
 }
 
 // ── Journal
+const hm=ts=>new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),SRCI={audio:'mic',manuscrit:'pen',ecrit:'txt'};
 const mood=(v,c='')=>`<span class="mood ${c}" role="img" aria-label="${v} sur 5">${[1,2,3,4,5].map(i=>`<i class="${i<=v?'x':''}"></i>`).join('')}</span>`;
 function reportDue(){const t=today(),w=monday(t),p=plus(w,-7),has=x=>S.journal.some(j=>inWeek(j.date,x))||S.gym.log.some(l=>inWeek(l.date,x))||Object.keys(S.days).some(k=>inWeek(k,x)&&S.days[k].p);
   if(dow(t)===7&&!S.reports[w]&&has(w))return w;if(dow(t)<=4&&!S.reports[p]&&has(p))return p;return null}
 function vJournal(){
-  const t=today(),w=monday(t),due=reportDue(),J=[...S.journal].sort((a,b)=>b.ts-a.ts),att=J.filter(j=>!j.ai),R=Object.keys(S.reports).sort().reverse();
-  return`<main><h1>Journal</h1><p class="mu" style="margin-top:4px">Écris sur papier, prends la page en photo, Claude la lit.</p>
+  const t=today(),w=monday(t),due=reportDue(),J=S.journal,att=J.filter(j=>!j.ai&&!(j.via==='chat')),R=Object.keys(S.reports).sort().reverse(),days=[...new Set(J.map(j=>j.date))].sort().reverse();
+  return`<main><h1>Journal</h1><p class="mu" style="margin-top:4px">Parle, écris ou photographie ta page. Tout se regroupe par jour.</p>
   <label class="b go mt2" style="margin-bottom:0;font-size:16px">${ico('cam',24,'#241003','#f08a2e')}Ajouter mes pages<input type="file" accept="image/*" multiple data-c="photos" style="position:absolute;opacity:0;width:1px;height:1px"></label>
   <button class="b mt" data-a="ecrire">Écrire ici</button>
+  ${CLOUD.url&&!Lien.on()?`<div class="tip cold mt">Parle à Claude pendant la journée, tes audios arrivent ici tout seuls. <button class="lk" data-a="reglages" data-s="mic">Relier Claude</button></div>`:Lien.err==='ferme'?`<div class="tip al mt">Le lien avec Claude est coupé. <button class="lk" data-a="reglages" data-s="mic">Le rétablir</button></div>`:''}
   ${!IA.key?`<div class="tip mt">Pour que Claude lise tes pages, ajoute ta clé API. <button class="lk" data-a="reglages" data-s="ia">Ajouter ma clé</button></div>`:att.length>1?`<button class="b mt" data-a="toutlire" ${U.busy.all?'disabled':''}>${U.busy.all?'Lecture en cours…':`Faire lire ${att.length} pages en attente`}</button>`:''}
   <h2>Bilan de la semaine</h2>
-  <button class="pan row" style="width:100%" data-a="bilan" data-w="${due||w}">${ico('map',34)}<span class="gr"><b>${due?'Ton bilan t\'attend':'Semaine en cours'}</b><br><span class="mu sm">${due?`Semaine du ${fdate(due,{day:'numeric',month:'long'})}. 40 XP et 3 nouvelles quêtes.`:`${(n=>n+(n>1?' pages':' page'))(S.journal.filter(j=>inWeek(j.date,w)).length)}. Le bilan complet s'ouvre dimanche.`}</span></span></button>
+  <button class="pan row" style="width:100%" data-a="bilan" data-w="${due||w}">${ico('map',34)}<span class="gr"><b>${due?'Ton bilan t\'attend':'Semaine en cours'}</b><br><span class="mu sm">${due?`Semaine du ${fdate(due,{day:'numeric',month:'long'})}. 40 XP et 3 nouvelles quêtes.`:`${(n=>n+(n>1?' entrées':' entrée'))(S.journal.filter(j=>inWeek(j.date,w)).length)}. Le bilan complet s'ouvre dimanche.`}</span></span></button>
   ${R.length?`<div class="chips mt">${R.slice(0,6).map(x=>`<button class="chip" data-a="bilan" data-w="${x}">${fdate(x,{day:'numeric',month:'short'})}</button>`).join('')}</div>`:''}
-  <h2>Mes pages</h2>${J.length?`<div class="pan">${J.slice(0,U.jmax||30).map(j=>`<button class="exl" data-a="page" data-id="${j.id}">${ico(j.mo==='m'?'sun':'moon',24)}<span class="gr"><b>${fdate(j.date,{weekday:'long',day:'numeric',month:'short'})}</b><br><span class="mu sm" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${U.busy[j.id]?'Claude lit ta page…':esc(j.text.slice(0,90))||(j.ai?'Page sans texte lisible':'En attente de lecture')}</span></span>${j.ai?mood(j.ai.h):''}</button>`).join('')}</div>${J.length>(U.jmax||30)?'<button class="lk" data-a="plusj">Voir plus</button>':''}`:'<p class="mu">Ta première page rapporte 10 XP et coche le journal dans ta routine.</p>'}</main>`;
+  <h2>Mes journées</h2>${days.length?`<div class="pan">${days.slice(0,U.jmax||21).map(d=>{const L=Jour.of(d),g=S.jours[d],m=g?.ai||[...L].reverse().find(j=>j.ai)?.ai,b=U.busy['j'+d]||L.some(j=>U.busy[j.id]);return`<button class="exl" data-a="jourj" data-id="${d}"><span class="gr" style="min-width:0"><b>${d===t?"Aujourd'hui":fdate(d,{weekday:'long',day:'numeric',month:'short'})}</b><br><span class="mu sm" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b?'Claude lit…':esc((g?.text||L.find(j=>j.text)?.text||'En attente de lecture').slice(0,90))}</span></span><span class="row" style="gap:5px">${[...new Set(L.map(srcOf))].map(x=>ico(SRCI[x],18)).join('')}<span class="f">${L.length}</span></span>${m?mood(m.h):''}</button>`}).join('')}</div>${days.length>(U.jmax||21)?'<button class="lk" data-a="plusj">Voir plus</button>':''}`:'<p class="mu">Ta première entrée rapporte 10 XP et coche le journal dans ta routine.</p>'}</main>`;
 }
 async function shrink(f){const im=await createImageBitmap(f),m=1568,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise((o,k)=>c.toBlob(b=>b?o(b):k(Error()),'image/jpeg',.82))}
 async function addPhotos(fs){
@@ -142,19 +144,24 @@ async function addPhotos(fs){
   if(fs.length>8)toast('8 pages maximum par entrée : les suivantes ont été ignorées.');
   const j=newEntry('',ph);U.tab='journal';render();if(IA.key&&navigator.onLine)lire(j.id);
 }
-function newEntry(text,ph){const j={id:uid(),ts:Date.now(),date:today(),mo:rtNow2(),text,ph,ai:null};gain(()=>{S.journal.push(j);autoHab(j.date,'journal',j.mo)});return j}
+function newEntry(text,ph){const j={id:uid(),ts:Date.now(),date:today(),mo:rtNow2(),text,ph,src:ph.length?'manuscrit':'ecrit',ai:null};gain(()=>{S.journal.push(j);autoHab(j.date,'journal',j.mo)});return j}
 const rtNow2=()=>heure()>=15||heure()<3?'s':'m';
 async function lire(id,quiet){const j=S.journal.find(x=>x.id===id);if(!j||U.busy[id])return;U.busy[id]=1;refresh();
   try{const r=await IA.page(j);if(!S.journal.includes(j))return;if(r.texte&&!j.text)j.text=r.texte;j.ai=r.ai;save();if(!quiet)toast('Page lue.')}catch(e){if(quiet)throw e;toast(e.message)}finally{delete U.busy[id];refresh()}}
-function refresh(){if(!U.sheet)render();else if(['page','bilan'].includes(U.sheet))layer()}
+function refresh(){if(!U.sheet)render();else if(['page','bilan','jourj'].includes(U.sheet)&&document.activeElement?.tagName!=='TEXTAREA')layer()}
 const ALERT=`<div class="tip al mt"><b>Ce que tu as écrit a l'air très lourd à porter.</b><br>Parles-en aujourd'hui à quelqu'un de confiance ou à un médecin. Si tu te sens en danger maintenant, appelle les urgences ou demande à un proche de rester avec toi.</div>`;
 function shPage(){const j=S.journal.find(x=>x.id===U.sd.id);if(!j)return'';const b=U.busy[j.id];
-  return hd(fdate(j.date))+`<div class="seg"><button data-a="jmo" data-v="m" aria-pressed="${j.mo==='m'}">Matin</button><button data-a="jmo" data-v="s" aria-pressed="${j.mo==='s'}">Soir</button></div>
+  return hd(fdate(j.date))+`<p class="mu" style="margin-bottom:10px">${SRCN[srcOf(j)]}, ${hm(j.ts)}</p>${srcOf(j)==='audio'?'':`<div class="seg"><button data-a="jmo" data-v="m" aria-pressed="${j.mo==='m'}">Matin</button><button data-a="jmo" data-v="s" aria-pressed="${j.mo==='s'}">Soir</button></div>`}
   ${j.ph.length?`<div class="phs mt" id="phs"></div>`:''}
   ${j.ai?`${j.ai.al?ALERT:''}<div class="pan mt"><div class="row" style="gap:22px;flex-wrap:wrap"><span class="row sm">Humeur ${mood(j.ai.h)}</span><span class="row sm">Énergie ${mood(j.ai.e,'en')}</span></div><p class="mt">${esc(j.ai.n)}</p><p class="mu sm mt">${j.ai.th.map(esc).join(', ')}</p></div>`:''}
   <label for="jt">Texte de la page</label><textarea id="jt" data-c="jtext" rows="9" placeholder="${b?'Claude lit ta page…':'Le texte apparaîtra ici après la lecture.'}">${esc(j.text)}</textarea>
   <button class="b ${j.ai?'':'go'} mt" data-a="lire" ${b||(!j.ph.length&&!j.text)?'disabled':''}>${b?'Lecture en cours…':j.ai?'Relancer l\'analyse':'Faire lire par Claude'}</button>
   <button class="lk mt" style="color:var(--red)" data-a="supj">Supprimer cette page</button>`}
+function shJour(){const d=U.sd.id,L=Jour.of(d),g=S.jours[d],b=U.busy['j'+d];
+  return hd(fdate(d))+`${g?`${g.ai?.al?ALERT:''}<div class="pan"><h3>Ma journée</h3><p class="pre mt">${esc(g.text)}</p>${g.ai?`<div class="row mt" style="gap:22px;flex-wrap:wrap"><span class="row sm">Humeur ${mood(g.ai.h)}</span><span class="row sm">Énergie ${mood(g.ai.e,'en')}</span></div>${g.ai.n?`<p class="mt" style="color:var(--gold)">${esc(g.ai.n)}</p>`:''}`:''}</div>`:''}
+  ${L.length?`${!g||Jour.stale(d)?`<button class="b go mt" data-a="regrouper" ${b?'disabled':''}>${b?'Claude regroupe…':g?'Mettre à jour ma journée':'Regrouper ma journée'}</button>`:''}
+  <h2>${L.length} entrée${L.length>1?'s':''}</h2>${L.map(j=>`<button class="pan" style="display:block;width:100%" data-a="page" data-id="${j.id}" data-ret="${d}"><span class="row">${ico(SRCI[srcOf(j)],22)}<b class="gr">${hm(j.ts)}, ${SRCN[srcOf(j)].toLowerCase()}</b>${j.ai?mood(j.ai.h):''}</span><span class="mt pre" style="display:block">${U.busy[j.id]?'Claude lit ta page…':esc(j.text)||'En attente de lecture.'}</span></button>`).join('')}`:'<p class="mu mt">Aucune entrée ce jour-là.</p>'}
+  ${g&&!Jour.stale(d)?`<button class="lk mt" data-a="regrouper" ${b?'disabled':''}>${b?'Claude regroupe…':'Refaire le regroupement'}</button>`:''}`}
 function shBilan(){const w=U.sd.w,r=S.reports[w],b=U.busy['b'+w],n=S.journal.filter(j=>inWeek(j.date,w)),un=n.filter(j=>!j.text).length;
   const ul=(t,a)=>a.length?`<h3 class="mt2">${t}</h3><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
   if(!r)return hd('Bilan de la semaine')+`<p>Semaine du ${fdate(w,{day:'numeric',month:'long'})}. Claude croise ton journal, tes routines et tes séances, puis te propose 3 quêtes pour la suite.</p>
@@ -166,7 +173,7 @@ function shBilan(){const w=U.sd.w,r=S.reports[w],b=U.busy['b'+w],n=S.journal.fil
   ${r.quetes.length?`<h3 class="mt2">Quêtes proposées</h3>${r.quetes.map(q=>`<div class="pan mt"><b>${esc(q.t)}</b> <span style="color:var(--gold)">${q.x} fois</span><p class="mu sm">${esc(q.p)}</p></div>`).join('')}${r.acc?'<p class="mu mt">Quêtes acceptées.</p>':`<button class="b gold mt" data-a="accq">Accepter ces quêtes</button>`}`:''}
   ${r.question?`<h3 class="mt2">À creuser dans ton journal</h3><p>${esc(r.question)}</p>`:''}<button class="lk mt2" data-a="genbilan" ${b?'disabled':''}>${b?'Claude réfléchit…':'Refaire ce bilan'}</button>`}
 async function genBilan(w){const id='b'+w;if(U.busy[id])return;U.busy[id]=1;layer();
-  try{for(const j of S.journal.filter(j=>inWeek(j.date,w)&&!j.text&&j.ph.length))await lire(j.id,true).catch(e=>{if(/ne sont plus/.test(e.message))return;throw e});
+  try{await Lien.sync().catch(()=>{});for(const j of S.journal.filter(j=>inWeek(j.date,w)&&!j.text&&j.ph.length))await lire(j.id,true).catch(e=>{if(/ne sont plus/.test(e.message))return;throw e});
    const r=await IA.week(w),old=S.reports[w];delete U.busy[id];if(old?.acc)r.acc=false;gain(()=>{S.reports[w]=r})}catch(e){toast(e.message)}finally{delete U.busy[id];refresh()}}
 
 // ── Progrès
@@ -192,7 +199,7 @@ function vProg(){
 // ── Feuilles
 const hd=(t)=>`<header><h2 style="margin:0">${esc(t)}</h2><button class="ib" data-a="fermer" aria-label="Fermer"><span class="f" style="font-size:28px">×</span></button></header>`;
 const SH={
- seance:shSeance,page:shPage,bilan:shBilan,
+ seance:shSeance,page:shPage,jourj:shJour,bilan:shBilan,
  onb:()=>`<div class="big" style="min-height:auto;padding-top:6px">${ico('sun',72)}<h1>Life OS</h1><p>Chaque jour est une étape sur la carte. Coche tes routines, gagne des XP et garde ta série en vie.</p></div>
   <div class="pan mt2"><p class="row">${ico('fire',26)}<span>Atteins ${S.goal} % de ta journée pour la valider et prolonger ta série.</span></p><p class="row mt">${ico('shield',26)}<span>7 jours validés d'affilée donnent un joker. Un joker sauve ta série si tu rates un jour.</span></p><p class="row mt">${ico('map',26)}<span>Le dimanche, Claude fait ton bilan et te donne 3 quêtes.</span></p></div>
   <button class="b go mt2" data-a="onbok">Commencer</button>${CLOUD.url?'<button class="lk mt" data-a="reglages" data-s="svg">J\'ai déjà un code de récupération</button>':''}`,
@@ -213,7 +220,7 @@ let confFn=null;const confirm_=(t,m,b,f)=>{confFn=f;open_('confirm',{t,m,b})};
 function layer(){
   const L=$('#layer'),o=$('.sh',L),same=o&&L.dataset.s===U.sheet+(U.sd.id||'')+(U.sheet==='seance'?S.gym.cur?.i:''),y=same?o.scrollTop:0;
   if(!U.sheet){L.innerHTML='';document.body.style.overflow='';return}
-  const full=['seance','onb','reglages','habs','depart','outil','niveau','bilan','page'].includes(U.sheet);
+  const full=['seance','onb','reglages','habs','depart','outil','niveau','bilan','page','jourj'].includes(U.sheet);
   L.innerHTML=`<div class="lay" data-a="${full?'':'fond'}"><section class="sh ${full?'full':''}" role="dialog" aria-modal="true">${SH[U.sheet]()}</section></div>`;
   L.dataset.s=U.sheet+(U.sd.id||'')+(U.sheet==='seance'?S.gym.cur?.i:'');document.body.style.overflow='hidden';$('.sh',L).scrollTop=y;
   if(U.sheet==='seance')drawTim();
@@ -256,6 +263,7 @@ function shReglages(){
   return hd('Réglages')+`
   <div class="pan"><h3>Mes routines</h3><p class="mu sm">Ajouter, retirer, réordonner, changer les durées.</p><button class="b mt" data-a="habs">Modifier mes routines</button><label for="goal">Objectif pour valider une journée</label>${sel('goal',[[50,'50 %'],[60,'60 %'],[70,'70 %'],[80,'80 %'],[90,'90 %'],[100,'100 %']],S.goal,'data-c="goal"')}<label for="fast">Fenêtre de repas (jeûne de 16 h)</label>${sel('fast',[8,9,10,11,12,13,14].map(n=>[n,`${hh(n)} à ${hh(n+8)}`]),S.fast,'data-c="fast"')}</div>
   <div class="pan" id="s-ia"><h3>Claude</h3><label for="cle">Clé API ${IA.key?'(enregistrée)':''}</label><input id="cle" type="password" autocomplete="off" placeholder="${IA.key?'•••••••• '+esc(IA.key.slice(-4)):'sk-ant-…'}"><p class="mu sm" style="margin-top:6px">La clé reste sur ce téléphone et n'est jamais incluse dans les sauvegardes. Tes pages de journal sont envoyées à Anthropic pour être lues.</p><button class="b gold mt" data-a="savecle" ${U.busy.cle?'disabled':''}>${U.busy.cle?'Vérification…':'Enregistrer et tester'}</button>${IA.key?'<button class="lk" data-a="supcle">Retirer la clé</button>':''}<label for="mod">Modèle</label>${sel('mod',[['claude-haiku-5-5','Haiku 5.5, le moins cher'],['claude-sonnet-5-6','Sonnet 5.6, équilibré'],['claude-opus-5-6','Opus 5.6, le plus fin']],S.set.model,'data-c="model"')}</div>
+  ${CLOUD.url?`<div class="pan" id="s-mic"><h3>Journal vocal dans Claude</h3>${Lien.on()?`<p class="mu sm">Adresse de ton connecteur. Garde-la pour toi : elle ouvre ton journal, comme un mot de passe.</p><p class="mt" style="font:600 13.5px/1.5 ui-monospace,monospace;user-select:all;overflow-wrap:anywhere">${Lien.url()}</p><button class="b gold mt" data-a="copmic">Copier l'adresse</button><p class="mt" style="font-weight:650">À faire une seule fois</p><ol class="sm"><li>Ouvre claude.ai dans Chrome, puis la page Connecteurs</li><li>Ajoute un connecteur personnalisé nommé « Life OS »</li><li>Colle l'adresse, choisis « sans connexion » si on te le demande, puis valide</li></ol><p class="mu sm">Ensuite, dis à Claude : « Note dans mon journal… »</p><div class="row mt"><button class="b" data-a="micnew">Changer l'adresse</button><button class="b" data-a="micoff">Couper le lien</button></div>`:`<p class="mu sm">Raconte ta journée à Claude, à la voix, quand tu veux. Tes entrées arrivent ici et se regroupent avec tes pages manuscrites. Le texte du journal est chiffré dans la base.</p><button class="b gold mt" data-a="micon" ${U.busy.mic?'disabled':''}>${U.busy.mic?'Création…':'Créer mon connecteur'}</button>`}</div>`:''}
   <div class="pan" id="s-svg"><h3>Sauvegarde</h3>${CLOUD.url?(c?`<p>${Cloud.last?'Dernière sauvegarde : '+new Date(Cloud.last).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Pas encore envoyée.'}</p><p class="mu sm mt">Ton code de récupération. Garde-le hors du téléphone : sans lui, personne ne peut déchiffrer tes données, toi compris.</p><p class="mt" style="font:700 17px/1.6 ui-monospace,monospace;user-select:all;overflow-wrap:anywhere">${Cloud.show(c)}</p><div class="row mt"><button class="b" data-a="copcode">Copier</button><button class="b" data-a="sync">Sauvegarder</button></div>`:`<p class="mu sm">Sauvegarde chiffrée automatique : routines, gym, texte du journal, bilans. Les photos restent sur le téléphone.</p><button class="b gold mt" data-a="cloudon">Activer la sauvegarde</button>`)+`<label for="rc">Récupérer avec un code</label><input id="rc" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-…"><button class="b mt" data-a="pull">Récupérer mes données</button>`:'<p class="mu sm">La sauvegarde en ligne n\'est pas encore branchée. Exporte un fichier de temps en temps.</p>'}
   <div class="row mt"><button class="b" data-a="export">Exporter</button><label class="b" style="margin:0;font-size:16px">Importer<input type="file" accept="application/json,.json" data-c="import" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></div>
   <div class="pan"><h3>Gym</h3>${[1,2,3,4,5,6,7].map(d=>`<div class="row"><span style="width:44px;font-weight:600">${JL[d]}</span>${sel('pl'+d,[['','Repos'],...Object.entries(S.gym.sess).map(([i,x])=>[i,x.n])],S.gym.plan[d]||'',`data-c="plan" data-d="${d}" aria-label="${JL[d]}"`)}</div>`).join('<div style="height:6px"></div>')}
@@ -280,7 +288,7 @@ const A={
  outil(d){const h=S.habits.find(x=>x.id===d.id);if(h.auto==='gym'){U.tab='gym';guard();render();scrollTo(0,0)}else if(h.auto==='journal'){U.tab='journal';guard();render();scrollTo(0,0)}else open_('outil',{id:h.id})},
  toolgo:toolGo,toolskip(){TO&&TO.skip()},toolok(){const id=U.sd.id,k=curK();close_();if(editable(k)&&!isDone(k,id))gain(()=>setHab(k,id,true))},
  note(d){open_('note',{id:d.id})},savenote(){S.habits.find(x=>x.id===U.sd.id).note=$('#hn').value.trim();save();close_()},
- fermer(){if(U.sheet==='seance'){close_();return}if(['exo','remplacer','finir'].includes(U.sheet)&&S.gym.cur&&U.sd.ret){U.sheet='seance';U.sd={};layer();return}if(U.sheet==='hab'){U.sheet='habs';U.sd={};layer();return}if(U.sheet==='habs'){open_('reglages');return}close_();if(!S.onb)open_('onb')},
+ fermer(){if(U.sheet==='seance'){close_();return}if(['exo','remplacer','finir'].includes(U.sheet)&&S.gym.cur&&U.sd.ret){U.sheet='seance';U.sd={};layer();return}if(U.sheet==='page'&&U.sd.ret){U.sheet='jourj';U.sd={id:U.sd.ret};layer();return}if(U.sheet==='hab'){U.sheet='habs';U.sd={};layer();return}if(U.sheet==='habs'){open_('reglages');return}close_();if(!S.onb)open_('onb')},
  fond(d,el,e){if(e.target===el)A.fermer()},
  onbok(){S.onb=true;save();close_();navigator.storage?.persist?.()},
  sess(d){U.sess=d.s;render()},demarrer(d){startSess(d.s)},reprendre(){awake(true);open_('seance')},
@@ -297,8 +305,8 @@ const A={
  finir(){open_('finir',{ret:1})},finirok(){endSess({bike:$('[data-f=bike]').checked,run:$('[data-f=run]').checked})},
  logv(d){open_('logv',{id:d.id})},supl(){const id=U.sd.id;confirm_('Supprimer la séance','Ses XP et ses charges disparaissent de tes progrès.','Supprimer',()=>{S.gym.log=S.gym.log.filter(l=>l.id!==id);save();close_()})},
  ecrire(){open_('ecrire');$('#et').focus()},saveecrit(){const t=$('#et').value.trim();if(!t)return toast('Écris au moins une phrase.');close_();const j=newEntry(t,[]);if(IA.key&&navigator.onLine)lire(j.id)},
- page(d){open_('page',{id:d.id})},plusj(){U.jmax=(U.jmax||30)+60;render()},jmo(d){S.journal.find(x=>x.id===U.sd.id).mo=d.v;save();layer()},lire(){lire(U.sd.id)},
- async toutlire(){U.busy.all=1;render();try{for(const j of S.journal.filter(x=>!x.ai))await lire(j.id,true)}catch(e){toast(e.message)}delete U.busy.all;refresh()},
+ page(d){open_('page',{id:d.id,ret:d.ret})},jourj(d){open_('jourj',{id:d.id})},regrouper(){Jour.make(U.sd.id)},plusj(){U.jmax=(U.jmax||30)+60;render()},jmo(d){S.journal.find(x=>x.id===U.sd.id).mo=d.v;save();layer()},lire(){lire(U.sd.id)},
+ async toutlire(){U.busy.all=1;render();try{for(const j of S.journal.filter(x=>!x.ai&&x.via!=='chat'))await lire(j.id,true)}catch(e){toast(e.message)}delete U.busy.all;refresh()},
  supj(){const id=U.sd.id;confirm_('Supprimer la page','Le texte et les photos seront effacés pour de bon.','Supprimer',()=>{const j=S.journal.find(x=>x.id===id);j.ph.forEach(p=>Ph.del(p).catch(()=>{}));S.journal=S.journal.filter(x=>x.id!==id);save();close_()})},
  bilan(d){open_('bilan',{w:d.w,id:d.w})},genbilan(){genBilan(U.sd.w)},
  accq(){const w=U.sd.w,r=S.reports[w],t=monday(today()),n=t>w?t:plus(w,7),old=S.quests[n];const nq=[JSON.parse(JSON.stringify(Q0[0])),JSON.parse(JSON.stringify(Q0[1])),...r.quetes.map((q,i)=>({id:'c'+i+uid(),t:q.t,p:q.p,x:q.x,k:'main',d:[]}))];S.quests[n]=[...nq,...(old||[]).filter(q=>q.k==='main'&&(q.d||[]).length)];r.acc=true;save();beep(SFX.ok);layer();toast(n===t?'Quêtes ajoutées à cette semaine.':'Quêtes prêtes pour lundi.')},
@@ -316,7 +324,11 @@ const A={
  async cloudon(){localStorage.setItem('lifeos_code',Cloud.make());try{await Cloud.push();toast('Sauvegarde activée. Note bien ton code.')}catch(e){localStorage.removeItem('lifeos_code');toast('Sauvegarde impossible. Vérifie ta connexion.')}layer()},
  async copcode(){try{await navigator.clipboard.writeText(Cloud.show(Cloud.code));toast('Code copié.')}catch(e){toast('Appuie longuement sur le code pour le copier.')}},
  async sync(){try{await Cloud.push();toast('Sauvegardé.')}catch(e){toast('Sauvegarde impossible. Vérifie ta connexion.')}layer()},
- pull(){const c=Cloud.clean($('#rc').value);if(c.length!==24)return toast('Le code compte 24 caractères.');confirm_('Récupérer mes données','Les données actuelles de ce téléphone seront remplacées par la sauvegarde.','Récupérer',async()=>{try{const s=await Cloud.pull(c);S=s;S.onb=true;localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem('lifeos_code',c);localStorage.setItem('lifeos_syncupd',S.upd);localStorage.setItem('lifeos_sync',Date.now());close_();toast('Données récupérées.')}catch(e){close_();toast(/^Aucune|^Sauvegarde/.test(e.message)?e.message:'Récupération impossible. Vérifie le code et ta connexion.');if(!S.onb)open_('onb')}})},
+ async micon(){U.busy.mic=1;layer();try{await Lien.start();toast('Connecteur créé. Copie son adresse.')}catch(e){delete S.conn;toast('Création impossible. Vérifie ta connexion.')}delete U.busy.mic;if(U.sheet==='reglages')layer()},
+ async copmic(){try{await navigator.clipboard.writeText(Lien.url());toast('Adresse copiée.')}catch(e){toast('Appuie longuement sur l\'adresse pour la copier.')}},
+ micoff(){confirm_('Couper le lien','Claude n\'aura plus accès à ton journal et la copie en ligne sera effacée. Tes entrées restent dans l\'app.','Couper',async()=>{try{await Lien.sync().catch(()=>{});await Lien.stop();toast('Lien coupé.')}catch(e){toast('Impossible pour le moment. Vérifie ta connexion.')}A.reglages({s:'mic'})})},
+ micnew(){confirm_('Changer l\'adresse','L\'ancienne adresse ne marchera plus. Il faudra coller la nouvelle dans Claude.','Changer',async()=>{try{await Lien.sync().catch(()=>{});await Lien.stop();await Lien.start();toast('Nouvelle adresse prête.')}catch(e){toast('Impossible pour le moment. Vérifie ta connexion.')}A.reglages({s:'mic'})})},
+ pull(){const c=Cloud.clean($('#rc').value);if(c.length!==24)return toast('Le code compte 24 caractères.');confirm_('Récupérer mes données','Les données actuelles de ce téléphone seront remplacées par la sauvegarde.','Récupérer',async()=>{try{const s=await Cloud.pull(c);S=s;S.onb=true;localStorage.removeItem('lifeos_lien');localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem('lifeos_code',c);localStorage.setItem('lifeos_syncupd',S.upd);localStorage.setItem('lifeos_sync',Date.now());close_();toast('Données récupérées.')}catch(e){close_();toast(/^Aucune|^Sauvegarde/.test(e.message)?e.message:'Récupération impossible. Vérifie le code et ta connexion.');if(!S.onb)open_('onb')}})},
  confok(){const f=confFn;confFn=null;f&&f()},
  export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=`life-os-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 };
@@ -327,16 +339,17 @@ document.addEventListener('change',async e=>{const el=e.target,c=el.dataset?.c;i
   else if(c==='goal'){S.goal=+el.value;save()}else if(c==='fast'){S.fast=+el.value;save()}else if(c==='model'){S.set.model=el.value;save()}else if(c==='son'){S.set.son=el.checked;save()}
   else if(c==='plan'){setPlan(+el.dataset.d,el.value);save()}
   else if(c==='step'){const v=num(el.value);if(v>0){S.gym.step[el.dataset.k]=v;save()}else{el.value=S.gym.step[el.dataset.k];toast('Entre un nombre plus grand que 0.')}}
-  else if(c==='import'){const f=el.files[0];el.value='';if(!f)return;try{const r=JSON.parse(await f.text());if(!r.v||!r.days||!r.habits)throw 0;confirm_('Importer ce fichier','Les données actuelles de ce téléphone seront remplacées.','Importer',()=>{S=norm(r);save();close_();toast('Données importées.')})}catch(x){toast('Ce fichier ne vient pas de Life OS.')}}
+  else if(c==='import'){const f=el.files[0];el.value='';if(!f)return;try{const r=JSON.parse(await f.text());if(!r.v||!r.days||!r.habits)throw 0;confirm_('Importer ce fichier','Les données actuelles de ce téléphone seront remplacées.','Importer',()=>{S=norm(r);localStorage.removeItem('lifeos_lien');save();close_();toast('Données importées.')})}catch(x){toast('Ce fichier ne vient pas de Life OS.')}}
 });
 document.addEventListener('input',e=>{if(e.target.dataset?.c==='jtext'){const j=S.journal.find(x=>x.id===U.sd.id);if(j)j.text=e.target.value}});
 setInterval(()=>{const c=S.gym.cur;if(!c?.tim)return;if(Date.now()>=c.tim.end){if(U.sheet==='seance')timEnd();else if(c.tim.ph==='rest'&&!c.auto){c.tim=null;beep(SFX.go);vib([200,80,200]);save()}}else if(U.sheet==='seance')drawTim()},250);
-setInterval(()=>{if(!document.hidden&&!U.sheet&&U.tab==='jour')render()},60000);
-let jourVu;document.addEventListener('visibilitychange',()=>{if(document.hidden){save_()}else{if(U.sheet==='seance'){awake(true);layer()}if(jourVu!==today()){jourVu=today();U.k=null;U.rt=null}if(!U.sheet)render()}});
+setInterval(()=>{if(document.hidden)return;if(!U.sheet&&U.tab==='jour')render();Lien.sync().catch(()=>{})},60000);
+let jourVu;document.addEventListener('visibilitychange',()=>{if(document.hidden){save_()}else{if(U.sheet==='seance'){awake(true);layer()}if(jourVu!==today()){jourVu=today();U.k=null;U.rt=null}if(!U.sheet)render();Lien.sync().catch(()=>{})}});
 function save_(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(Cloud.stale())Cloud.push().catch(()=>{})}
 addEventListener('resize',()=>drawScene());
-addEventListener('online',()=>{if(Cloud.stale())Cloud.push().catch(()=>{})});
+addEventListener('online',()=>{Lien.sync().catch(()=>{});if(Cloud.stale())Cloud.push().catch(()=>{})});
 
+function rappel(){if(!CLOUD.url||Cloud.on()||Object.keys(S.days).length<2||U.svgvu)return'';return`<div class="tip mt" style="margin-bottom:12px">Ta progression n'existe que sur ce téléphone. <button class="lk" data-a="reglages" data-s="svg">Activer la sauvegarde</button></div>`}
 load();S.habits.filter(h=>h.id==='boisson'||h.id==='repas').length&&recalc(today());jourVu=today();if(S.v===2)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-render();if(!S.onb)open_('onb');
+render();if(!S.onb)open_('onb');Lien.on()?Lien.sync().catch(()=>{}):Jour.auto();
 if('serviceWorker'in navigator&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!U.sheet)location.reload()})}
