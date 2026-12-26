@@ -139,6 +139,23 @@ function advice(id){
 const nextSess=()=>{const t=today(),done=S.gym.log.some(l=>l.date===t);for(let i=done?1:0;i<8;i++){const k=plus(t,i),s=S.gym.plan[dow(k)];if(s)return{k,s}}return null};
 function setPlan(d,s){if(s)S.gym.plan[d]=s;else delete S.gym.plan[d];const h=S.habits.find(x=>x.auto==='gym');if(h)h.days=Object.keys(S.gym.plan).map(Number).sort();recalc(today())}
 
+// ── Fusion de deux appareils : b = dernier état commun, l = ici, r = en ligne
+const isO=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const same=(a,b)=>{if(a===b)return true;if(Array.isArray(a))return Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>same(x,b[i]));if(!isO(a)||!isO(b))return false;const k=new Set([...Object.keys(a),...Object.keys(b)]);for(const x of k)if(!same(a[x],b[x]))return false;return true};
+const cleOf=a=>a.every(x=>isO(x)&&x.id)?'id':a.every(x=>isO(x)&&x.d&&'kg'in x)?'d':null;
+function fuse(b,l,r,near,nom){
+ if(same(l,r))return l;if(b!==undefined){if(same(l,b))return r;if(same(r,b))return l}
+ if(l===undefined)return r;if(r===undefined)return l;
+ if(isO(l)&&isO(r)){const o={};for(const k of new Set([...Object.keys(near?l:r),...Object.keys(near?r:l)])){const v=fuse(isO(b)?b[k]:undefined,l[k],r[k],near,k);if(v!==undefined)o[k]=v}return o}
+ if(Array.isArray(l)&&Array.isArray(r)){
+  const B=Array.isArray(b)?b:[];
+  if(nom==='d'){const u=[...new Set([...l,...r])];return u.filter(x=>!(B.includes(x)&&!(l.includes(x)&&r.includes(x)))).sort()}
+  const c=cleOf([...l,...r,...B]);
+  if(c){const g=(a,k)=>a.find(x=>x[c]===k),o=[];for(const k of new Set([...(near?l:r),...(near?r:l)].map(x=>x[c]))){const v=fuse(g(B,k),g(l,k),g(r,k),near);if(v!==undefined)o.push(v)}
+   if(nom==='log')o.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);if(nom==='body')o.sort((x,y)=>x.d<y.d?-1:1);if(nom==='journal')o.sort((x,y)=>x.ts-y.ts);return o}
+ }
+ return near?l:r;
+}
 // ── Sauvegarde en ligne chiffrée
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -151,11 +168,47 @@ const Cloud={t:null,busy:false,
  async keys(code){const e=new TextEncoder(),h=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',e.encode(t+':'+code)))].map(b=>b.toString(16).padStart(2,'0')).join('');
   const k=await crypto.subtle.digest('SHA-256',e.encode('cle:'+code));return{id:await h('id'),tok:await h('jeton'),key:await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt'])}},
  async rpc(f,b){const r=await fetch(CLOUD.url+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:CLOUD.key,'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error('Sauvegarde refusée ('+r.status+')');return r.status===204?null:r.json()},
- dirty(){if(!this.on())return;clearTimeout(this.t);this.t=setTimeout(()=>this.push().catch(()=>{}),15000)},
- async push(){if(!this.on()||this.busy)return;this.busy=true;clearTimeout(this.t);try{
-   const stamp=S.upd,k=await this.keys(this.code),iv=crypto.getRandomValues(new Uint8Array(12)),z=await zip(new TextEncoder().encode(JSON.stringify(S)),new CompressionStream('gzip')),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,z));
-   await this.rpc('lifeos_save',{p_id:k.id,p_token:k.tok,p_data:b64(iv)+'.'+b64(c)});localStorage.setItem('lifeos_sync',Date.now());localStorage.setItem('lifeos_syncupd',stamp)}finally{this.busy=false}},
+ dirty(){if(!this.on())return;clearTimeout(this.t);this.t=setTimeout(()=>this.sync().catch(()=>{}),6000)},
  stale(){return this.on()&&S.upd>(+localStorage.getItem('lifeos_syncupd')||0)},
- async pull(code){const k=await this.keys(code),d=await this.rpc('lifeos_load',{p_id:k.id,p_token:k.tok});if(!d)throw new Error('Aucune sauvegarde pour ce code. Vérifie les caractères.');
-   const[i,c]=d.split('.'),z=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(i)},k.key,ub64(c)));return norm(JSON.parse(new TextDecoder().decode(await zip(z,new DecompressionStream('gzip')))))}
+ // Ce qui voyage entre appareils : tout, sauf la séance en cours et les photos
+ pack(){const o=JSON.parse(JSON.stringify(S));delete o.gym.cur;return{f:2,S:o,cle:localStorage.getItem('lifeos_cle')||''}},
+ async seal(k,o){const iv=crypto.getRandomValues(new Uint8Array(12)),z=await zip(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream('gzip'));return b64(iv)+'.'+b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,z)))},
+ async open(k,d){const[i,c]=d.split('.'),z=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(i)},k.key,ub64(c))),o=JSON.parse(new TextDecoder().decode(await zip(z,new DecompressionStream('gzip'))));
+  const p=o.f===2?o:{f:1,S:o,cle:''};p.S=norm(p.S);delete p.S.gym.cur;return p},
+ base(){try{const b=JSON.parse(localStorage.getItem('lifeos_base'));return b&&b.code===this.code?b.o:null}catch(e){return null}},
+ // Réunit l'état distant et l'état local. Rend true si l'écran doit changer.
+ apply(R){
+  let B=this.base();const L=this.pack();
+  if(!B&&R.S.upd&&R.S.upd===+localStorage.getItem('lifeos_syncupd'))B=R;
+  if(R.f===1&&B&&B!==R)B=null; // écrit par une ancienne version de l'app : on additionne, sans rien supprimer
+  const vierge=!S.onb&&!Object.keys(S.days).length&&!S.journal.length,near=!vierge&&S.upd>=(R.S.upd||0);
+  const cur=S.gym.cur,av=JSON.stringify({...L.S,upd:0}),M=vierge?JSON.parse(JSON.stringify(R.S)):fuse(B?.S,L.S,R.S,near);
+  M.created=[L.S.created,R.S.created].sort()[vierge?1:0];if(vierge)M.created=R.S.created;M.onb=true;M.upd=Math.max(S.upd,R.S.upd||0);M.v=Math.max(L.S.v,R.S.v);
+  const ap=JSON.stringify({...M,upd:0}),ch=!same(JSON.parse(av),JSON.parse(ap)),P=S;
+  S=norm(M);S.gym.cur=cur||null;
+  if(ch)for(const d in S.days){const x=P.days[d]?.p||0,y=R.S.days[d]?.p||0;recalc(d);if(d<today())S.days[d].p=Math.max(S.days[d].p,x,y)}
+  const c0=L.cle,c=vierge?R.cle||c0:R.f===1?c0:B&&B.f===2?(c0===B.cle?R.cle:c0):c0||R.cle;
+  if(c!==c0){c?localStorage.setItem('lifeos_cle',c):localStorage.removeItem('lifeos_cle')}
+  return ch||c!==c0;
+ },
+ async sync(){
+  if(!this.on()||!navigator.onLine)return;if(this.busy){this.again=true;return}this.busy=true;clearTimeout(this.t);let vu=false;
+  try{const code=this.code,k=await this.keys(code);
+   for(let n=0;n<4;n++){
+    const d=await this.rpc('lifeos_load',{p_id:k.id,p_token:k.tok}),h=d?await this.hash(d):null;let R=null;
+    if(d&&h!==localStorage.getItem('lifeos_svgh')){R=await this.open(k,d);if(this.code!==code)return;if(this.apply(R))vu=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+    const P=this.pack(),B=R||(d?this.base():null),stamp=S.upd;
+    const keep=(o,x)=>{localStorage.setItem('lifeos_base',JSON.stringify({code,o}));localStorage.setItem('lifeos_svgh',x);localStorage.setItem('lifeos_sync',Date.now());localStorage.setItem('lifeos_syncupd',stamp)};
+    if(B&&B.f===2&&B.cle===P.cle&&same({...B.S,upd:0},{...P.S,upd:0})){keep(P,h);break}
+    const e=await this.seal(k,P);
+    if(await this.rpc('lifeos_sync',{p_id:k.id,p_token:k.tok,p_data:e,p_avant:h})){if(this.code!==code)return;keep(P,await this.hash(e));break}
+    localStorage.removeItem('lifeos_svgh');if(n===3)throw new Error('Sauvegarde occupée');
+   }
+   if(vu){Lien.dirty();if(!U.sheet)render();else if(['reglages','jourj','bilan'].includes(U.sheet)&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))layer()}
+   Jour.pages();
+  }finally{this.busy=false;if(this.again){this.again=false;this.dirty()}}
+ },
+ async hash(t){return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('')},
+ async link(code){const k=await this.keys(code),d=await this.rpc('lifeos_load',{p_id:k.id,p_token:k.tok});if(!d)throw new Error('Aucune sauvegarde pour ce code. Vérifie les caractères.');await this.open(k,d);
+  ['lifeos_base','lifeos_svgh','lifeos_syncupd'].forEach(x=>localStorage.removeItem(x));localStorage.setItem('lifeos_code',code);await this.sync()}
 };

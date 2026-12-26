@@ -51,10 +51,12 @@ const Jour={
  of:d=>S.journal.filter(j=>j.date===d).sort((a,b)=>a.ts-b.ts),
  stale(d){const g=S.jours[d];return!!g&&g.n!==this.of(d).length},
  async make(d,quiet){const id='j'+d;if(U.busy[id])return;U.busy[id]=1;if(!quiet)refresh();
-  try{for(const j of this.of(d).filter(j=>!j.text&&j.ph.length))await lire(j.id,true).catch(e=>{if(!/ne sont plus/.test(e.message))throw e});
+  try{for(const j of this.of(d).filter(j=>!j.text&&j.ph.length))await lire(j.id,true).catch(e=>{if(!/autre appareil/.test(e.message))throw e});
    const L=this.of(d),T=L.filter(j=>j.text);if(!T.length)throw new Error('Aucun texte à regrouper pour ce jour.');
    const r=await IA.day(d,T);S.jours[d]={...r,ts:Date.now(),via:'app',n:L.length};save();if(!quiet)toast('Journée regroupée.')}
   catch(e){if(!quiet)toast(e.message)}finally{delete U.busy[id];refresh()}},
  // Les journées terminées se regroupent seules, une fois par ouverture
+ // Lit seul les pages en attente dont les photos sont sur cet appareil
+ lues:{},enc:false,async pages(){if(!IA.key||!navigator.onLine||this.enc)return;this.enc=true;try{for(const j of S.journal.filter(j=>!j.ai&&!j.text&&j.ph?.length&&j.via!=='chat'&&!this.lues[j.id]&&!U.busy[j.id]).slice(-10)){this.lues[j.id]=1;const b=(await Promise.all(j.ph.map(p=>Ph.get(p).catch(()=>null)))).filter(Boolean);if(b.length)await lire(j.id,true)}}catch(e){toast(e.message)}finally{this.enc=false}},
  vu:{},async auto(){if(!IA.key||!navigator.onLine)return;for(let i=1;i<=3;i++){const d=plus(today(),-i),L=this.of(d);if(L.length>1&&(!S.jours[d]||this.stale(d))&&!this.vu[d+L.length]){this.vu[d+L.length]=1;await this.make(d,true)}}}
 };
