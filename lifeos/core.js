@@ -209,6 +209,11 @@ const Cloud={t:null,busy:false,
   }finally{this.busy=false;if(this.again){this.again=false;this.dirty()}}
  },
  async hash(t){return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('')},
+ // Active la sauvegarde toute seule dès qu'il y a quelque chose à protéger
+ async auto(){if(!CLOUD.url||this.code||!S.onb||!navigator.onLine||!Object.keys(S.days).length)return;localStorage.setItem('lifeos_code',this.make());try{await this.sync();if(!this.last)throw 0;toast('Sauvegarde automatique activée.');if(!U.sheet)render()}catch(e){if(!this.last)localStorage.removeItem('lifeos_code')}},
+ async versions(){const k=await this.keys(this.code);return(await this.rpc('lifeos_versions_liste',{p_id:k.id,p_token:k.tok})).map(x=>x.jour)},
+ async revenir(j){await this.sync();const k=await this.keys(this.code),d=await this.rpc('lifeos_version',{p_id:k.id,p_token:k.tok,p_jour:j});if(!d)throw new Error('Version introuvable');
+  const v=(await this.open(k,d)).S,c=S.conn,cur=S.gym.cur;S=v;S.onb=true;S.gym.cur=cur||null;if(c)S.conn=c;else delete S.conn;save();await this.sync()},
  async link(code){const k=await this.keys(code),d=await this.rpc('lifeos_load',{p_id:k.id,p_token:k.tok});if(!d)throw new Error('Aucune sauvegarde pour ce code. Vérifie les caractères.');await this.open(k,d);
   ['lifeos_base','lifeos_svgh','lifeos_syncupd'].forEach(x=>localStorage.removeItem(x));localStorage.setItem('lifeos_code',code);await this.sync()}
 };
