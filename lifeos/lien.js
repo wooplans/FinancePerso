@@ -41,6 +41,8 @@ const Lien={t:null,busy:false,again:false,err:'',
     for(const[id,o]of part){let data=null;if(o){const iv=crypto.getRandomValues(new Uint8Array(12));data=b64(iv)+'.'+b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify(o)))))}rows.push({id,jour:o?o.date:today(),data})}
     await Cloud.rpc('lifeos_j_ecrire',{p_id:k.id,p_lignes:rows});part.forEach(([id,o,f])=>{if(o)M.m[id]=f;else delete M.m[id]})}
    localStorage.setItem('lifeos_lien',JSON.stringify(M));this.err='';
+   const vch=await Vie.sync(k,M);if(this.tok!==tok)return;localStorage.setItem('lifeos_lien',JSON.stringify(M));
+   if(vch){if(!U.sheet)render();else if(U.sheet==='bilan')layer();if(vch===2)toast('Ton bilan est arrivé.')}
    if(ch){if(!U.sheet)render();else if(['jourj','bilan'].includes(U.sheet))layer();if(neuf.length)toast(neuf.length>1?`${neuf.length} entrées reçues de Claude.`:'Une entrée reçue de Claude.')}
    Jour.auto();
   }finally{this.busy=false;if(this.again){this.again=false;this.dirty()}}
@@ -57,6 +59,6 @@ const Jour={
   catch(e){if(!quiet)toast(e.message)}finally{delete U.busy[id];refresh()}},
  // Les journées terminées se regroupent seules, une fois par ouverture
  // Lit seul les pages en attente dont les photos sont sur cet appareil
- lues:{},enc:false,async pages(){if(!IA.key||!navigator.onLine||this.enc)return;this.enc=true;try{for(const j of S.journal.filter(j=>!j.ai&&!j.text&&j.ph?.length&&j.via!=='chat'&&!this.lues[j.id]&&!U.busy[j.id]).slice(-10)){this.lues[j.id]=1;const b=(await Promise.all(j.ph.map(p=>Ph.get(p).catch(()=>null)))).filter(Boolean);if(b.length)await lire(j.id,true)}}catch(e){toast(e.message)}finally{this.enc=false}},
- vu:{},async auto(){if(!IA.key||!navigator.onLine)return;for(let i=1;i<=3;i++){const d=plus(today(),-i),L=this.of(d);if(L.length>1&&(!S.jours[d]||this.stale(d))&&!this.vu[d+L.length]){this.vu[d+L.length]=1;await this.make(d,true)}}}
+ lues:{},enc:false,async pages(){if(!autoAPI()||this.enc)return;this.enc=true;try{for(const j of S.journal.filter(j=>!j.ai&&!j.text&&j.ph?.length&&j.via!=='chat'&&!this.lues[j.id]&&!U.busy[j.id]).slice(-10)){this.lues[j.id]=1;const b=(await Promise.all(j.ph.map(p=>Ph.get(p).catch(()=>null)))).filter(Boolean);if(b.length)await lire(j.id,true)}}catch(e){toast(e.message)}finally{this.enc=false}},
+ vu:{},async auto(){if(!autoAPI())return;for(let i=1;i<=3;i++){const d=plus(today(),-i),L=this.of(d);if(L.length>1&&(!S.jours[d]||this.stale(d))&&!this.vu[d+L.length]){this.vu[d+L.length]=1;await this.make(d,true)}}}
 };

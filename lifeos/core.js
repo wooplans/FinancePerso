@@ -26,8 +26,9 @@ const SESS0={
 const RECETTE="Un repas léger, à prendre quand la fenêtre s'ouvre :\n- 1 cuillère à soupe rase de cacao pur sans sucre\n- 1 cuillère à soupe de poudre de baobab\n- 1/2 cuillère à café de moringa la première semaine, puis 1\n- 1 banane ou 2 dattes pour sucrer\n- 300 ml de lait ou d'eau tiède\nMixe le tout. Si tu prends un traitement (tension, diabète, thyroïde, anticoagulant), demande à ton médecin avant le moringa.";
 const BOISSON={id:'boisson',rt:'m',n:'Boisson cacao, moringa, baobab',ic:'cup',min:5,fx:'open',note:RECETTE};
 const REPAS={id:'repas',rt:'s',n:'Dernier repas à l\'heure',ic:'leaf',min:0,fx:'close',note:'Après cette heure : eau, tisane ou thé sans sucre seulement.'};
+const NREV='Pied par terre dès la sonnerie, lumière tout de suite. Coche en te levant : tu as 20 minutes de marge. 3 matins tenus d\'affilée et l\'heure avance de 15 minutes.';
 const HAB0=[
- {id:'reveil',rt:'m',n:'Réveil à 5h00',ic:'sun',min:0,note:'Pied par terre dès la sonnerie. Coche avant 5h20 pour gagner 5 XP de plus.'},
+ {id:'reveil',rt:'m',n:'Réveil à 5h00',ic:'sun',min:0,note:NREV},
  {id:'medit',rt:'m',n:'Méditation',ic:'lotus',min:10,tool:'timer'},
  {id:'wim',rt:'m',n:'Respiration Wim Hof',ic:'wind',min:12,tool:'wim'},
  {id:'froid',rt:'m',n:'Bain glacé',ic:'ice',min:3,tool:'timer',note:'Respire normalement dans l\'eau. Garde toujours plusieurs minutes entre la respiration Wim Hof et le bain, et sors si tu te sens mal.'},
@@ -41,7 +42,7 @@ const HAB0=[
  {id:'ls',rt:'s',n:'Lecture',ic:'book',min:20,tool:'timer'},
  {id:'resp',rt:'s',n:'Respiration calme',ic:'wind',min:5,tool:'pace'},
  {id:'dodo',rt:'s',n:'Au lit à 22h30 max',ic:'bed',min:0}];
-const fresh=()=>({v:2,fast:11,created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
+const fresh=()=>({v:3,fast:11,wake:{on:true,cur:420,start:420,goal:300,since:today()},objs:[],conseils:{},created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
  gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
  journal:[],jours:{},reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
 let S;
@@ -50,6 +51,7 @@ function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o
  if(r.v<2){o.v=2;const i=o.habits.findIndex(h=>h.id==='boisson');
   if(i>=0){const h=o.habits.splice(i,1)[0];h.fx='open';if(h.n==='Boisson du matin')h.n=BOISSON.n;if(!h.note||h.note.startsWith('Cacao, moringa, baobab. Écris ici'))h.note=RECETTE;let j=o.habits.length;while(j&&o.habits[j-1].rt!=='m')j--;o.habits.splice(j,0,h)}
   if(!o.habits.some(h=>h.id==='repas')){const j=o.habits.findIndex(h=>h.rt==='s');o.habits.splice(j<0?o.habits.length:j,0,{...REPAS})}}
+ if(r.v<3){o.v=3;const h=o.habits.find(h=>h.id==='reveil');if(h&&(!h.note||h.note.startsWith('Pied par terre dès la sonnerie. Coche avant')))h.note=NREV;o.wake={on:!!h,cur:420,start:420,goal:300,since:today()}}
  return o}
 // ── Jeûne 16 h : fenêtre de repas de 8 h à partir de S.fast
 const hh=n=>pad(n%24)+'h00';
@@ -77,7 +79,7 @@ function recalc(k){
 }
 function setHab(k,id,on){
   const d=day(k),h=S.habits.find(x=>x.id===id);if(!h)return 0;
-  if(on){let xp=10;const t=now();if(id==='reveil'&&k===today()&&(t.getHours()<5||(t.getHours()===5&&t.getMinutes()<=20)))xp=15;d.c[id]=[Date.now(),xp];recalc(k);return xp}
+  if(on){let xp=10;const t=now();if(id==='reveil'){if(wakeOn()&&d.w==null)d.w=k===today()?t.getHours()*60+t.getMinutes():S.wake.cur;xp=15}d.c[id]=[Date.now(),xp];recalc(k);return xp}
   delete d.c[id];recalc(k);return 0;
 }
 const autoHab=(k,kind,rt)=>{const h=S.habits.find(x=>x.auto===kind&&(!rt||x.rt===rt));if(h&&!isDone(k,h.id)){setHab(k,h.id,true)}};
