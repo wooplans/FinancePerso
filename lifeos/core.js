@@ -42,7 +42,11 @@ const HAB0=[
  {id:'ls',rt:'s',n:'Lecture',ic:'book',min:20,tool:'timer'},
  {id:'resp',rt:'s',n:'Respiration calme',ic:'wind',min:5,tool:'pace'},
  {id:'dodo',rt:'s',n:'Au lit à 22h30 max',ic:'bed',min:0}];
-const fresh=()=>({v:3,fast:11,wake:{on:true,cur:420,start:420,goal:300,since:today()},objs:[],conseils:{},created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
+// Socle : les seules routines qui comptent pour valider la journée. Le reste est en bonus.
+const SOCLE=['reveil','medit','jm','dodo'];
+const socle=L=>L.forEach(h=>h.bonus=!SOCLE.includes(h.id));
+HAB0.forEach(h=>h.bonus=!SOCLE.includes(h.id));
+const fresh=()=>({v:4,fast:11,wake:{on:true,cur:420,start:420,goal:300,since:today()},objs:[],conseils:{},created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
  gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
  journal:[],jours:{},reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
 let S;
@@ -52,6 +56,8 @@ function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o
   if(i>=0){const h=o.habits.splice(i,1)[0];h.fx='open';if(h.n==='Boisson du matin')h.n=BOISSON.n;if(!h.note||h.note.startsWith('Cacao, moringa, baobab. Écris ici'))h.note=RECETTE;let j=o.habits.length;while(j&&o.habits[j-1].rt!=='m')j--;o.habits.splice(j,0,h)}
   if(!o.habits.some(h=>h.id==='repas')){const j=o.habits.findIndex(h=>h.rt==='s');o.habits.splice(j<0?o.habits.length:j,0,{...REPAS})}}
  if(r.v<3){o.v=3;const h=o.habits.find(h=>h.id==='reveil');if(h&&(!h.note||h.note.startsWith('Pied par terre dès la sonnerie. Coche avant')))h.note=NREV;o.wake={on:!!h,cur:420,start:420,goal:300,since:today()}}
+ if(r.v<4){o.v=4;socle(o.habits);const k=today(),d=o.days[k];
+  if(d){const l=o.habits.filter(h=>!h.bonus&&(!h.days||h.days.includes(dow(k))));d.p=l.length?Math.round(l.filter(h=>d.c[h.id]).length/l.length*100):0}}
  return o}
 // ── Jeûne 16 h : fenêtre de repas de 8 h à partir de S.fast
 const hh=n=>pad(n%24)+'h00';
