@@ -39,7 +39,7 @@ Rends : texte (le journal de la journée, à la première personne, dans l'ordre
  stats(w){
   const L=[];for(let i=0;i<7;i++){const k=plus(w,i);if(k>today()||k<S.created)continue;const d=S.days[k]||{c:{}};
    const f=habOf(k).filter(h=>d.c[h.id]).map(h=>hn(h)+(h.rt==='s'?' (soir)':'')),m=habOf(k).filter(h=>!d.c[h.id]&&!h.bonus).map(h=>hn(h)+(h.rt==='s'?' (soir)':''));L.push(`${fdate(k)} : ${d.p||0} %${d.w!=null?', levé à '+hm2(d.w):''} ; fait : ${f.join(', ')||'rien'} ; manqué : ${m.join(', ')||'rien'}`)}
-  const g=S.gym.log.filter(l=>inWeek(l.date,w)).map(l=>`${fdate(l.date)} : ${S.gym.sess[l.s]?.n||l.s}, ${l.min} min, ${Object.entries(l.ex).map(([i,x])=>`${EX[i]?.n} ${x.w?x.w+' kg ':''}${x.r.join('/')}${x.f?' ('+x.f+')':''}`).join(' ; ')}`);
+  const g=S.gym.log.filter(l=>inWeek(l.date,w)).map(l=>`${fdate(l.date)} : ${S.gym.sess[l.s]?.n||l.s}, ${dureeOk(l)?l.min+' min':'durée inconnue'}, ${Object.entries(l.ex).map(([i,x])=>`${EX[i]?.n} ${x.w?x.w+' kg ':''}${x.r.join('/')}${x.f?' ('+x.f+')':''}`).join(' ; ')}`);
   const q=questsOf(w).map(q=>`${q.t} : ${qDone(q,w)}/${q.x}`),s=streak();
   return`JEÛNE 16 H : fenêtre de repas de ${hh(S.fast)} à ${hh(S.fast+8)}\n\nROUTINES (objectif ${S.goal} % par jour)\n${L.join('\n')}\n\nGYM\n${g.join('\n')||'aucune séance'}\n\nQUÊTES DE LA SEMAINE\n${q.join('\n')}\n\nOBJECTIFS\n${(S.objs||[]).filter(o=>o.st==='en_cours').map(o=>o.t+(o.e?' (pour le '+o.e+')':'')).join('\n')||'aucun'}\n\nSÉRIE : ${s.n} jours, record ${s.best}`;
  },

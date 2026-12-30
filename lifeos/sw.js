@@ -1,4 +1,4 @@
-const V='lifeos-8';
+const V='lifeos-9';
 const FILES=['./','index.html','style.css','config.js','exercices.js','pixels.js','core.js','ia.js','lien.js','vie.js','app.js','manifest.webmanifest','fonts/pixel.woff2','fonts/figtree.woff2','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('lifeos-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

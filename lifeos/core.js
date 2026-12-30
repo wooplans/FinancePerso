@@ -26,7 +26,7 @@ const SESS0={
 const RECETTE="Un repas léger, à prendre quand la fenêtre s'ouvre :\n- 1 cuillère à soupe rase de cacao pur sans sucre\n- 1 cuillère à soupe de poudre de baobab\n- 1/2 cuillère à café de moringa la première semaine, puis 1\n- 1 banane ou 2 dattes pour sucrer\n- 300 ml de lait ou d'eau tiède\nMixe le tout. Si tu prends un traitement (tension, diabète, thyroïde, anticoagulant), demande à ton médecin avant le moringa.";
 const BOISSON={id:'boisson',rt:'m',n:'Boisson cacao, moringa, baobab',ic:'cup',min:5,fx:'open',note:RECETTE};
 const REPAS={id:'repas',rt:'s',n:'Dernier repas à l\'heure',ic:'leaf',min:0,fx:'close',note:'Après cette heure : eau, tisane ou thé sans sucre seulement.'};
-const NREV='Pied par terre dès la sonnerie, lumière tout de suite. Coche en te levant : tu as 20 minutes de marge. 3 matins tenus d\'affilée et l\'heure avance de 15 minutes.';
+const NREV='Pied par terre dès la sonnerie, lumière tout de suite. Dis ton heure de lever dans ton journal : tu as 20 minutes de marge. 3 matins tenus d\'affilée et l\'heure avance de 15 minutes.';
 const HAB0=[
  {id:'reveil',rt:'m',n:'Réveil à 5h00',ic:'sun',min:0,note:NREV},
  {id:'medit',rt:'m',n:'Méditation',ic:'lotus',min:10,tool:'timer'},
@@ -34,7 +34,7 @@ const HAB0=[
  {id:'froid',rt:'m',n:'Bain glacé',ic:'ice',min:3,tool:'timer',note:'Respire normalement dans l\'eau. Garde toujours plusieurs minutes entre la respiration Wim Hof et le bain, et sors si tu te sens mal.'},
  {id:'jm',rt:'m',n:'Journal du matin',ic:'pen',min:10,auto:'journal'},
  {id:'lm',rt:'m',n:'Lecture',ic:'book',min:15,tool:'timer'},
- {id:'sport',rt:'m',n:'Séance de gym',ic:'bell',min:60,auto:'gym',days:[1,3,5]},
+ {id:'sport',rt:'m',n:'Séance de gym',ic:'bell',min:60,auto:'gym',days:[1,2,3]},
  {id:'soleil',rt:'m',n:'Bain de soleil',ic:'leaf',min:30,tool:'timer',bonus:true},
  {...BOISSON},
  {...REPAS},
@@ -46,8 +46,8 @@ const HAB0=[
 const SOCLE=['reveil','medit','jm','dodo'];
 const socle=L=>L.forEach(h=>h.bonus=!SOCLE.includes(h.id));
 HAB0.forEach(h=>h.bonus=!SOCLE.includes(h.id));
-const fresh=()=>({v:4,fast:11,wake:{on:true,cur:420,start:420,goal:300,since:today()},objs:[],conseils:{},created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
- gym:{plan:{1:'push',3:'pull',5:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
+const fresh=()=>({v:5,fast:11,wake:{on:true,cur:420,start:420,goal:300,since:today()},objs:[],conseils:{},created:today(),upd:0,name:'',onb:false,habits:JSON.parse(JSON.stringify(HAB0)),days:{},goal:70,
+ gym:{plan:{1:'push',2:'pull',3:'legs'},sess:JSON.parse(JSON.stringify(SESS0)),step:{db:2.5,max:25,cable:5,cmax:100},w:{},log:[],cur:null,body:[],target:null},
  journal:[],jours:{},reports:{},quests:{},set:{model:'claude-sonnet-5-6',son:true}});
 let S;
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));S=r&&r.v?norm(r):fresh()}catch(e){S=fresh()}}
@@ -58,6 +58,9 @@ function norm(r){const f=fresh();const o={...f,...r};o.gym={...f.gym,...r.gym};o
  if(r.v<3){o.v=3;const h=o.habits.find(h=>h.id==='reveil');if(h&&(!h.note||h.note.startsWith('Pied par terre dès la sonnerie. Coche avant')))h.note=NREV;o.wake={on:!!h,cur:420,start:420,goal:300,since:today()}}
  if(r.v<4){o.v=4;socle(o.habits);const k=today(),d=o.days[k];
   if(d){const l=o.habits.filter(h=>!h.bonus&&(!h.days||h.days.includes(dow(k))));d.p=l.length?Math.round(l.filter(h=>d.c[h.id]).length/l.length*100):0}}
+ // Séances regroupées lundi, mardi, mercredi ; un programme déjà personnalisé n'est pas touché
+ if(r.v<5){o.v=5;const g=o.gym.plan;if(Object.keys(g).length===3&&g[1]==='push'&&g[3]==='pull'&&g[5]==='legs'){o.gym.plan={1:'push',2:'pull',3:'legs'};const h=o.habits.find(h=>h.auto==='gym');if(h)h.days=[1,2,3]}
+  const h=o.habits.find(h=>h.id==='reveil');if(h&&h.note)h.note=h.note.replace('Coche en te levant : tu as','Dis ton heure de lever dans ton journal : tu as')}
  return o}
 // ── Jeûne 16 h : fenêtre de repas de 8 h à partir de S.fast
 const hh=n=>pad(n%24)+'h00';
@@ -85,7 +88,7 @@ function recalc(k){
 }
 function setHab(k,id,on){
   const d=day(k),h=S.habits.find(x=>x.id===id);if(!h)return 0;
-  if(on){let xp=10;const t=now();if(id==='reveil'){if(wakeOn()&&d.w==null)d.w=k===today()?t.getHours()*60+t.getMinutes():S.wake.cur;xp=15}d.c[id]=[Date.now(),xp];recalc(k);return xp}
+  if(on){let xp=10;if(id==='reveil')xp=15;d.c[id]=[Date.now(),xp];recalc(k);return xp}
   delete d.c[id];recalc(k);return 0;
 }
 const autoHab=(k,kind,rt)=>{const h=S.habits.find(x=>x.auto===kind&&(!rt||x.rt===rt));if(h&&!isDone(k,h.id)){setHab(k,h.id,true)}};
