@@ -6,11 +6,11 @@ const Lien={t:null,busy:false,again:false,err:'',
  mem(){try{const m=JSON.parse(localStorage.getItem('lifeos_lien'));if(m&&m.tok===this.tok)return m}catch(e){}return{tok:this.tok,rev:0,m:{}}},
  async keys(tok=this.tok){const h=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)));
   return{id:[...await h('jid:'+tok)].map(b=>b.toString(16).padStart(2,'0')).join(''),key:await crypto.subtle.importKey('raw',await h('jcle:'+tok),'AES-GCM',false,['encrypt','decrypt'])}},
- pack:j=>({date:j.date,ts:j.ts,mo:j.mo,src:srcOf(j),text:j.text,ai:j.ai||null,via:j.via||'app',...(j.lv?{lv:j.lv}:{})}),
+ pack:j=>({date:j.date,ts:j.ts,mo:j.mo,src:srcOf(j),text:j.text,ai:j.ai||null,via:j.via||'app',...(j.lv?{lv:j.lv}:{}),...(j.fr?.length?{fr:j.fr}:{})}),
  packD:(d,g)=>({date:d,ts:g.ts,text:g.text,ai:g.ai||null,via:g.via||'app',n:g.n}),
  all(){const o={};S.journal.forEach(j=>o[j.id]=this.pack(j));for(const d in S.jours)o['jour-'+d]=this.packD(d,S.jours[d]);return o},
  // empreinte stable, quel que soit l'ordre des champs
- fp:o=>{const s=JSON.stringify([o.date,o.ts,o.mo||'',o.src||'',o.text,o.ai?[o.ai.h,o.ai.e,o.ai.th,o.ai.n,!!o.ai.al]:0,o.n||0,...(o.lv?[o.lv]:[])]);let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=a*33^c;b=b*31^c}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length},
+ fp:o=>{const s=JSON.stringify([o.date,o.ts,o.mo||'',o.src||'',o.text,o.ai?[o.ai.h,o.ai.e,o.ai.th,o.ai.n,!!o.ai.al]:0,o.n||0,...(o.lv?[o.lv]:[]),...(o.fr?.length?[o.fr.map(x=>[x.i,x.m||0,x.r||[],x.j||''])]:[])]);let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=a*33^c;b=b*31^c}return(a>>>0).toString(36)+(b>>>0).toString(36)+s.length},
  async start(){const tok=[...crypto.getRandomValues(new Uint8Array(32))].map(b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[b&31]).join('');await Cloud.rpc('lifeos_j_ouvrir',{p_id:(await this.keys(tok)).id});S.conn={tok};save();await this.sync()},
  async stop(){const id=(await this.keys()).id;await Cloud.rpc('lifeos_j_fermer',{p_id:id});delete S.conn;localStorage.removeItem('lifeos_lien');save()},
  dirty(){if(!this.on())return;clearTimeout(this.t);this.t=setTimeout(()=>this.sync().catch(()=>{}),4000)},
@@ -28,11 +28,11 @@ const Lien={t:null,busy:false,again:false,err:'',
     if(o){const f=this.fp(o);if(mine&&this.fp(mine)===f){M.m[id]=f;continue}if(changed&&M.m[id])continue;if(gone&&M.m[id]===f)continue;
      ch=true;M.m[id]=f;
      if(id.startsWith('jour-'))S.jours[id.slice(5)]={ts:o.ts,text:o.text,ai:o.ai,via:o.via,n:o.n};
-     else{const j=S.journal.find(x=>x.id===id);if(j)Object.assign(j,{date:o.date,ts:o.ts,mo:o.mo,src:o.src,text:o.text,ai:o.ai,lv:o.lv});else{const n={id,ph:[],...o};S.journal.push(n);if(o.via==='chat')neuf.push(n)}}}
+     else{const j=S.journal.find(x=>x.id===id);if(j)Object.assign(j,{date:o.date,ts:o.ts,mo:o.mo,src:o.src,text:o.text,ai:o.ai,lv:o.lv,fr:o.fr});else{const n={id,ph:[],...o};S.journal.push(n);if(o.via==='chat')neuf.push(n)}}}
     else if(mine&&!(changed&&M.m[id])){ch=true;delete M.m[id];if(id.startsWith('jour-'))delete S.jours[id.slice(5)];else{const j=S.journal.find(x=>x.id===id);(j?.ph||[]).forEach(p=>Ph.del(p).catch(()=>{}));S.journal=S.journal.filter(x=>x.id!==id)}}
     else if(!mine)delete M.m[id]}
    neuf.forEach(j=>{if((j.mo==='m'||j.mo==='s')&&j.date>=S.created){autoHab(j.date,'journal',j.mo);const h=S.habits.find(x=>x.auto==='journal'&&x.rt===j.mo),c=h&&S.days[j.date]?.c[h.id];if(c&&Date.now()-c[0]<5000)c[0]=j.ts}});
-   if(ch)save();if(leversJournal())ch=true;
+   if(ch)save();if(leversJournal())ch=true;const nr=routinesJournal();if(nr)ch=true;
    // 2. ce qui part de l'app
    const A=this.all(),L=[];
    for(const id in A){const f=this.fp(A[id]);if(f!==M.m[id])L.push([id,A[id],f])}
@@ -43,7 +43,7 @@ const Lien={t:null,busy:false,again:false,err:'',
    localStorage.setItem('lifeos_lien',JSON.stringify(M));this.err='';
    const vch=await Vie.sync(k,M);if(this.tok!==tok)return;localStorage.setItem('lifeos_lien',JSON.stringify(M));
    if(vch){if(!U.sheet)render();else if(U.sheet==='bilan')layer();if(vch===2)toast('Ton bilan est arrivé.')}
-   if(ch){if(!U.sheet)render();else if(['jourj','bilan'].includes(U.sheet))layer();if(neuf.length)toast(neuf.length>1?`${neuf.length} entrées reçues de Claude.`:'Une entrée reçue de Claude.')}
+   if(ch){if(!U.sheet)render();else if(['jourj','bilan'].includes(U.sheet))layer();if(nr)toast(nr>1?`${nr} routines cochées depuis ton journal.`:'Une routine cochée depuis ton journal.');else if(neuf.length)toast(neuf.length>1?`${neuf.length} entrées reçues de Claude.`:'Une entrée reçue de Claude.')}
    Jour.auto();
   }finally{this.busy=false;if(this.again){this.again=false;this.dirty()}}
  }

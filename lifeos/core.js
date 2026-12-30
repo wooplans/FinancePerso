@@ -154,6 +154,7 @@ function badges(){
   const s=streak(),L=S.gym.log,gain=Object.values(S.gym.w).reduce((a,w)=>a+Math.max(0,(w.cur||0)-(w.start||0)),0),cnt=id=>Object.values(S.days).filter(d=>d.c[id]).length;
   return[['fire','Première flamme','3 jours de série',s.best,3],['fire','Semaine parfaite','7 jours de série',s.best,7],['fire','Inarrêtable','30 jours de série',s.best,30],
   ['sun','Lève-tôt','10 réveils à l\'heure',cnt('reveil'),10],['ice','Sang froid','10 bains glacés',cnt('froid'),10],['lotus','Esprit calme','20 méditations',cnt('medit'),20],
+  ['book','Grand lecteur','10 heures de lecture',Math.floor(totAll(LIRE)/3600),10],['lotus','Esprit profond','5 heures de méditation',Math.floor(totAll(MED)/3600),5],['wind','Souffle régulier','20 séances Wim Hof mesurées',wims().length,20],
   ['bell','Premier fer','1 séance de gym',L.length,1],['bell','Force de frappe','12 séances de gym',L.length,12],['bars','Surcharge','+20 kg cumulés',gain,20],
   ['pen','Plume','10 pages de journal',S.journal.length,10],['map','Stratège','4 bilans de semaine',Object.keys(S.reports).length,4],['bike','Deux roues','10 trajets à vélo',L.filter(l=>l.bike).length,10]].map(b=>({ic:b[0],n:b[1],d:b[2],v:Math.min(b[3],b[4]),x:b[4],ok:b[3]>=b[4]}));
 }

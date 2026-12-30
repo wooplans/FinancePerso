@@ -60,7 +60,7 @@ function vJour(){
   <div class="row sp mt sm mu"><span>${rest.length?`Reste ${min?min+' min, ':''}${rest.length} à cocher`:L.length?'Routine complète, bravo.':'Rien de prévu.'}</span><span>Journée ${d.p||0} % (objectif ${S.goal} %)</span></div>
   <div class="bar t" style="margin-top:6px"><i style="width:${Math.min(100,d.p||0)}%"></i></div>
   ${k===t&&S.habits.some(h=>h.fx)?(f=>`<div class="pan mt"><div class="row sp"><b>${f.eat?'Fenêtre de repas ouverte':'Jeûne en cours'}</b><span class="f" style="font-size:19px;color:${f.eat?'var(--gold)':'var(--ice)'}">${f.eat?'ferme':'s\'ouvre'} dans ${dur(f.left)}</span></div><div class="bar" style="margin:8px 0 6px"><i style="width:${f.p*100}%;background:${f.eat?'var(--gold)':'var(--ice)'}"></i></div><p class="mu sm">${f.eat?`Dernier repas avant ${hh(S.fast+8)}.`:'Eau, thé ou café sans sucre ni lait uniquement.'}</p></div>`)(fasting()):''}
-  ${L.map(h=>{const o=!!d.c[h.id];return`<div class="hab ${o?'ok':''}"><button class="tk" data-a="cocher" data-id="${h.id}" role="checkbox" aria-checked="${o}" ${ed?'':'disabled'}><span class="box">${o?ico('check',20):''}</span>${ico(h.ic,28)}<span class="gr"><b>${esc(hn(h))}</b><small>${[h.id==='reveil'&&wakeOn()&&k===t?wakeTxt():'',h.id==='reveil'&&wakeOn()?(d.w!=null?'levé à '+hm2(d.w):o?'heure à dire dans ton journal':''):'',h.fx==='open'?'à partir de '+hh(S.fast):h.fx==='close'?'avant '+hh(S.fast+8):'',h.min?h.min+' min':'',h.bonus?'bonus':'',o&&h.id!=='reveil'?'fait à '+new Date(d.c[h.id][0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''].filter(Boolean).join(', ')}</small></span></button>${h.tool||h.auto?`<button class="ib" data-a="outil" data-id="${h.id}">${h.auto?'Ouvrir':'Lancer'}</button>`:`<button class="ib" data-a="note" data-id="${h.id}" aria-label="Note : ${esc(h.n)}">Note</button>`}</div>`}).join('')}
+  ${L.map(h=>{const o=!!d.c[h.id];return`<div class="hab ${o?'ok':''}"><button class="tk" data-a="cocher" data-id="${h.id}" role="checkbox" aria-checked="${o}" ${ed?'':'disabled'}><span class="box">${o?ico('check',20):''}</span>${ico(h.ic,28)}<span class="gr"><b>${esc(hn(h))}</b><small>${[h.id==='reveil'&&wakeOn()&&k===t?wakeTxt():'',h.id==='reveil'&&wakeOn()?(d.w!=null?'levé à '+hm2(d.w):o?'heure à dire dans ton journal':''):'',h.fx==='open'?'à partir de '+hh(S.fast):h.fx==='close'?'avant '+hh(S.fast+8):'',tpsTxt(k,h.id)||(h.min?h.min+' min':''),h.bonus?'bonus':'',o&&h.id!=='reveil'?d.c[h.id][2]==='j'?'dit dans ton journal':'fait à '+new Date(d.c[h.id][0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''].filter(Boolean).join(', ')}</small></span></button>${h.tool||h.auto?`<button class="ib" data-a="outil" data-id="${h.id}">${h.auto?'Ouvrir':'Lancer'}</button>`:`<button class="ib" data-a="note" data-id="${h.id}" aria-label="Note : ${esc(h.n)}">Note</button>`}</div>`}).join('')}
   <h2>Quêtes de la semaine</h2>
   ${wk.map(q=>{const n=qDone(q,w),ok=n>=q.x,lk=qLien(q);return`<div class="hab ${ok?'ok':''}"><${q.k==='main'?`button data-a="quete" data-id="${q.id}"`:'div'} class="tk"><span class="box">${ok?ico('check',20):`<span class="f">${n}</span>`}</span><span class="gr"><b>${esc(q.t)}</b><small>${Math.min(n,q.x)} sur ${q.x}, 40 XP${q.p?'. '+esc(q.p):''}${lk?'<br>'+esc(lk):''}</small></span></${q.k==='main'?'button':'div'}></div>`}).join('')}
   </main>`;
@@ -182,7 +182,7 @@ async function genBilan(w){const id='b'+w;if(U.busy[id])return;U.busy[id]=1;laye
 function line(pts,o={}){ // [[date,val]]
   if(!pts.length)return'';const W=320,H=130,v=pts.map(p=>p[1]).concat(o.g??[]),a=Math.min(...v),b=Math.max(...v),lo=a===b?a-1:a-(b-a)*.12,hi=a===b?b+1:b+(b-a)*.12,span=Math.max(1,diff(pts[0][0],pts.at(-1)[0])),X=k=>pts.length<2?W/2:8+diff(pts[0][0],k)/span*(W-16),Y=n=>H-22-(n-lo)/(hi-lo)*(H-40);
   let d='';pts.forEach((p,i)=>{d+=i?(o.step?`H${X(p[0])}V${Y(p[1])}`:`L${X(p[0])} ${Y(p[1])}`):`M${X(p[0])} ${Y(p[1])}`});
-  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="De ${kg(pts[0][1])} à ${kg(pts.at(-1)[1])}">${o.g?`<line x1="0" x2="${W}" y1="${Y(o.g)}" y2="${Y(o.g)}" stroke="#a3c2bd" stroke-dasharray="4 4"/><text x="${W}" y="${Y(o.g)-5}" text-anchor="end" fill="#a3c2bd" font-size="12">objectif ${kg(o.g)}</text>`:''}<path d="${d}" fill="none" stroke="#e7c36c" stroke-width="3"/>${pts.map(p=>`<rect x="${X(p[0])-3}" y="${Y(p[1])-3}" width="6" height="6" fill="#f08a2e"/>`).join('')}<text x="4" y="${H-4}" fill="#a3c2bd" font-size="12">${fdate(pts[0][0],{day:'numeric',month:'short'})}</text>${pts.length>1?`<text x="${W-4}" y="${H-4}" text-anchor="end" fill="#a3c2bd" font-size="12">${fdate(pts.at(-1)[0],{day:'numeric',month:'short'})}</text>`:''}</svg>`}
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="De ${(o.f||kg)(pts[0][1])} à ${(o.f||kg)(pts.at(-1)[1])}">${o.g?`<line x1="0" x2="${W}" y1="${Y(o.g)}" y2="${Y(o.g)}" stroke="#a3c2bd" stroke-dasharray="4 4"/><text x="${W}" y="${Y(o.g)-5}" text-anchor="end" fill="#a3c2bd" font-size="12">objectif ${kg(o.g)}</text>`:''}<path d="${d}" fill="none" stroke="#e7c36c" stroke-width="3"/>${pts.map(p=>`<rect x="${X(p[0])-3}" y="${Y(p[1])-3}" width="6" height="6" fill="#f08a2e"/>`).join('')}<text x="4" y="${H-4}" fill="#a3c2bd" font-size="12">${fdate(pts[0][0],{day:'numeric',month:'short'})}</text>${pts.length>1?`<text x="${W-4}" y="${H-4}" text-anchor="end" fill="#a3c2bd" font-size="12">${fdate(pts.at(-1)[0],{day:'numeric',month:'short'})}</text>`:''}</svg>`}
 const exPts=id=>{const b=EX[id].t==='bw';return S.gym.log.filter(l=>l.ex[id]).map(l=>[l.date,b?Math.max(...l.ex[id].r):l.ex[id].w])};
 function vProg(){
   const l=level(),s=streak(),t=today(),bl=S.gym.body,nx=RANGS.find(r=>r[0]>l.n),W=16,st=plus(monday(t),-(W-1)*7);
@@ -194,6 +194,7 @@ function vProg(){
   ${vObjs()}
   <h2>Régularité</h2><div class="pan"><div class="row" style="gap:26px;margin-bottom:12px"><span class="stat">${ico('fire',22)}${s.n} en cours</span><span class="stat">${ico('cup2',22)}${s.best} record</span></div><div class="heat" role="img" aria-label="Tes 16 dernières semaines">${cells}</div><p class="mu sm mt">Un carré par jour, 16 semaines. Doré : journée validée. Bleu : joker utilisé.</p></div>
   <h2>Habitudes, 14 derniers jours</h2><div class="pan">${hs.map(x=>`<div class="row" style="min-height:42px">${ico(x.h.ic,20)}<span class="gr sm">${esc(hn(x.h))}${x.h.rt==='s'&&x.h.n==='Lecture'?' du soir':''}</span><div class="bar t" style="width:90px"><i style="width:${x.p}%"></i></div><span class="f" style="width:46px;text-align:right">${x.p} %</span></div>`).join('')||'<p class="mu">Coche ta première habitude pour lancer les statistiques.</p>'}</div>
+  ${vTemps()}
   <h2>Mes charges</h2><div class="pan">${ex.length?ex.map(i=>{const e=EX[i],w=S.gym.w[i],g=w?(w.cur||0)-(w.start||0):0;return`<button class="exl" data-a="exo" data-id="${i}"><span class="gr"><b>${e.n}</b><br><span class="mu sm">${e.t==='bw'?'Record '+Math.max(...exPts(i).map(p=>p[1]))+' '+e.u:`Départ ${kg(w?.start)}, maintenant ${kg(w?.cur)}`}</span></span>${e.t==='bw'?'':`<b style="color:${g>0?'var(--gold)':'var(--mu)'}">${g>0?'+':''}${kg(g)}</b>`}</button>`}).join(''):'<p class="mu">Après ta première séance, tu verras ici ton poids de départ, ton poids actuel et ta courbe.</p>'}</div>
   <h2>Poids du corps</h2><div class="pan">${bl.length?line(bl.map(b=>[b.d,b.kg]),{g:S.gym.target}):'<p class="mu">Pèse-toi une fois par semaine, le matin.</p>'}<div class="row mt"><input id="bk" inputmode="decimal" placeholder="Poids, kg" aria-label="Poids du jour en kg"><button class="b w gold" data-a="peser">Ajouter</button></div><div class="row mt"><input id="bt" inputmode="decimal" placeholder="Objectif, kg" aria-label="Objectif en kg" value="${S.gym.target||''}"><button class="b w" data-a="cible">Fixer</button></div></div>
   <h2>Badges</h2><div class="bad">${badges().map(b=>`<div class="pan ${b.ok?'':'no'}">${ico(b.ic,34)}<b>${b.n}</b><span class="mu">${b.ok?b.d:`${nb(b.v)} / ${b.x}`}</span></div>`).join('')}</div></main>`;
@@ -217,7 +218,7 @@ const SH={
  logv:()=>{const l=S.gym.log.find(x=>x.id===U.sd.id);if(!l)return'';const vol=Object.entries(l.ex).reduce((a,[i,x])=>a+x.w*(EX[i]?.t==='db'?2:1)*x.r.reduce((b,r)=>b+r,0),0);return hd(U.sd.neuf?'Séance terminée':S.gym.sess[l.s]?.n||'Séance')+`<p>${fdate(l.date)}, ${dureeOk(l)?l.min+' min':'durée à préciser'}, +${l.xp} XP${l.bike?', à vélo':''}${l.run?', avec tapis':''}</p><p class="mu">${nb(vol)} kg soulevés au total</p><label for="ld">Durée en minutes</label><div class="row"><input id="ld" inputmode="numeric" value="${dureeOk(l)?l.min:''}"><button class="b w" data-a="duree">Corriger</button></div><div class="pan mt">${Object.entries(l.ex).map(([i,x])=>`<div class="exl"><span class="gr"><b>${EX[i]?.n}</b><br><span class="mu sm">${x.r.join(' / ')} ${EX[i]?.u}${x.f?', '+({facile:'facile',bien:'juste bien',dur:'dur'})[x.f]:''}</span></span><b>${x.w?kg(x.w):''}</b></div>`).join('')}</div>${U.sd.neuf?'<button class="b go mt2" data-a="fermer">Continuer</button>':`<button class="lk mt" style="color:var(--red)" data-a="supl">Supprimer cette séance</button>`}`},
  ecrire:()=>hd('Écrire dans le journal')+`<textarea id="et" rows="12" placeholder="${rtNow2()==='m'?'Comment tu te sens ce matin ? Qu\'est-ce qui compte aujourd\'hui ?':'Qu\'est-ce qui s\'est passé aujourd\'hui ? Comment tu te sens ?'}"></textarea><button class="b go mt" data-a="saveecrit">Enregistrer</button>`,
  versions:()=>hd('Revenir à une date')+`<p class="mu">L'app garde l'état de fin de journée des 30 derniers jours où tu l'as utilisée. Choisir une date remplace l'état actuel sur tous tes appareils.</p>${!U.sd.l?'<p class="mt">Chargement…</p>':U.sd.l.length?`<div class="pan mt">${U.sd.l.map(j=>`<button class="exl" data-a="revenir" data-j="${j}"><b>${fdate(j)}</b></button>`).join('')}</div>`:'<p class="tip mt">Pas encore d\'ancienne version. La première apparaîtra demain.</p>'}`,
- lever:shLever,obj:shObj,
+ lever:shLever,finoutil:shFinOutil,obj:shObj,
  outil:shOutil,reglages:shReglages,habs:shHabs,hab:shHab,
  confirm:()=>hd(U.sd.t)+`<p>${esc(U.sd.m)}</p><button class="b mt2" style="background:#c75b3a" data-a="confok">${esc(U.sd.b)}</button><button class="b mt" data-a="fermer">Annuler</button>`
 };
@@ -234,31 +235,32 @@ function layer(){
 
 // ── Outils guidés : minuteur, respiration calme, Wim Hof
 let TO=null;
-function stopTool(){if(TO){clearInterval(TO.iv);TO=null;if(!S.gym.cur)awake(false)}}
+const garde=T=>{try{T?localStorage.setItem('lifeos_tool',JSON.stringify(T)):localStorage.removeItem('lifeos_tool')}catch(e){}};
+// Séance Wim Hof quittée en route : les rétentions déjà faites sont gardées
+function stopTool(){if(TO){clearInterval(TO.iv);garde(null);if(TO.ret.length&&!TO.saved&&editable(TO.k)){const d=day(TO.k);d.r=[...(d.r||[]),...TO.ret];save()}TO=null;if(!S.gym.cur)awake(false)}}
 function shOutil(){
   const h=S.habits.find(x=>x.id===U.sd.id);
   if(!TO)return hd(h.n)+(h.tool==='wim'?`<div class="tip al"><b>À faire assis ou allongé, au sec.</b> Jamais dans l'eau, dans la douche ou en conduisant : cette respiration peut faire perdre connaissance. Attends d'avoir retrouvé une respiration normale, au moins quelques minutes, avant le bain glacé. Arrête si tu as un malaise. Demande d'abord à un médecin si tu as un problème cardiaque, une épilepsie ou de la tension.</div><ol class="mt"><li>30 respirations amples, sans forcer</li><li>Expire et retiens tant que c'est confortable</li><li>Inspire à fond et tiens 15 secondes</li><li>3 tours en tout</li></ol>`:h.tool==='pace'?`<p>Inspire 5 secondes, expire 5 secondes, pendant ${h.min} minutes. Suis le cercle.</p>`:`${h.note?`<p class="tip cold">${esc(h.note)}</p>`:''}<div class="big" style="min-height:30dvh"><div class="num" style="font-size:80px">${h.min}:00</div></div>`)+`<button class="b go mt2" data-a="toolgo">Commencer</button><button class="b mt" data-a="toolok">Cocher sans minuteur</button>`;
   return hd(h.n)+`<div class="big"><p class="f" id="tl" style="font-size:22px"></p><div class="orb" id="orb"><span class="num" id="tv"></span></div><p class="mu" id="ts" style="min-height:26px"></p></div><div id="tb"></div>`;
 }
-function toolGo(){
-  const h=S.habits.find(x=>x.id===U.sd.id);beep(SFX.go);awake(true);TO={h,t0:Date.now(),ph:'r',n:0,round:1,p0:Date.now(),last:-1};layer();
+function toolGo(rep){
+  const h=S.habits.find(x=>x.id===U.sd.id);const lib=libre(h);if(!rep?.t0)beep(SFX.go);awake(true);TO={h,k:rep?.k||curK(),ret:[],t0:rep?.t0||Date.now(),ph:'r',n:0,round:1,p0:Date.now(),last:-1};if(lib)garde({id:h.id,k:TO.k,t0:TO.t0});layer();
   const orb=(s,d)=>{const o=$('#orb');if(o){o.style.transitionDuration=d+'s';o.style.transform=`scale(${s})`}};
   const btn=(a,t)=>{const b=$('#tb');if(b&&b.dataset.k!==t){b.dataset.k=t;b.innerHTML=`<button class="b go" data-a="${a}">${t}</button>`}};
   const set=(l,v,s='')=>{if($('#tl')){$('#tl').textContent=l;$('#tv').textContent=v;$('#ts').textContent=s}};
-  const mmss=s=>Math.floor(s/60)+':'+pad(s%60);
   const tick=()=>{const T=TO;if(!T||!$('#orb'))return;const e=(Date.now()-T.t0)/1000,p=(Date.now()-T.p0)/1000;
    if(T.over)return;
    if(h.tool==='wim'){
     if(T.ph==='r'){const c=Math.floor(p/3.4);if(c>=30){T.ph='h';T.p0=Date.now();T.last=-1;beep(SFX.rep);vib(200);orb(.6,1.5);return}
       const half=Math.floor((p%3.4)/1.7),kk=c*2+half;if(kk!==T.last){T.last=kk;orb(half?.62:1.05,1.6)}set(half?'Expire':'Inspire',c+1,`Tour ${T.round} sur 3, respiration ${c+1} sur 30`);btn('toolskip','Passer à la rétention')}
     else if(T.ph==='h'){set('Poumons vides, retiens',mmss(Math.floor(p)),`Tour ${T.round} sur 3. Ne force jamais.`);btn('toolskip','Je respire')}
-    else{const r=Math.ceil(15-p);if(r<=0){if(T.round>=3){fin();return}T.round++;T.ph='r';T.p0=Date.now();T.last=-1;beep(SFX.go);return}if(T.last!==1){T.last=1;orb(1.05,1)}set('Inspire et tiens',r,`Tour ${T.round} sur 3`);const b=$('#tb');if(b&&b.dataset.k){b.dataset.k='';b.innerHTML=''}}
+    else{const r=Math.ceil(15-p);if(r<=0){if(T.round>=3){fin();return}T.round++;T.ph='r';T.p0=Date.now();T.last=-1;beep(SFX.go);return}if(T.last!==1){T.last=1;orb(1.05,1)}set('Inspire et tiens',r,T.der?`Tu as retenu ${mmss(T.der)}`:`Tour ${T.round} sur 3`);const b=$('#tb');if(b&&b.dataset.k){b.dataset.k='';b.innerHTML=''}}
    }else{const tot=h.min*60,r=Math.max(0,Math.ceil(tot-e));
-    if(h.tool==='pace'){const s=Math.floor(e/5)%2;if(Math.floor(e/5)!==T.last){T.last=Math.floor(e/5);orb(s?.6:1.05,5)}set(s?'Expire':'Inspire',5-Math.floor(e%5),'Reste '+mmss(r))}else set('',mmss(r));
-    btn('toolok','Terminer et cocher');if(!r)fin()}
+    if(h.tool==='pace'){const s=Math.floor(e/5)%2;if(Math.floor(e/5)!==T.last){T.last=Math.floor(e/5);orb(s?.6:1.05,5)}set(s?'Expire':'Inspire',5-Math.floor(e%5),'Reste '+mmss(r))}else if(lib&&!r){if(!T.bip){T.bip=1;if(e<tot+5){beep(SFX.fin);vib([200,100,200])}}set(`${h.min} min atteintes, continue si tu veux`,mmss(Math.floor(e)),'+'+mmss(Math.floor(e-tot))+' au-delà de ton objectif')}else set('',mmss(r));
+    btn('toolok','Terminer et cocher');if(!r&&!lib)fin()}
   };
-  const fin=()=>{TO.over=1;beep(SFX.fin);vib([200,100,200]);set('Terminé','OK');orb(1,.5);btn('toolok','Cocher')};
-  TO.skip=()=>{TO.ph=TO.ph==='r'?'h':'f';TO.p0=Date.now();TO.last=-1;if(TO.ph==='h')orb(.6,1);beep(SFX.rep)};
+  const fin=()=>{TO.over=1;TO.t1=Date.now();beep(SFX.fin);vib([200,100,200]);set('Terminé','OK');orb(1,.5);btn('toolok','Cocher')};
+  TO.skip=()=>{if(TO.ph==='h'){const s=Math.round((Date.now()-TO.p0)/1000);TO.der=s>=5?s:0;if(s>=5)TO.ret.push(s)}TO.ph=TO.ph==='r'?'h':'f';TO.p0=Date.now();TO.last=-1;if(TO.ph==='h')orb(.6,1);beep(SFX.rep)};
   tick();TO.iv=setInterval(tick,200);
 }
 
@@ -296,7 +298,10 @@ const A={
  conseilvu(){for(const d of[today(),plus(today(),-1)])if(S.conseils?.[d])S.conseils[d].vu=true;save();render()},
  quete(d,el){const q=questsOf(monday(today())).find(x=>x.id===d.id),t=today();q.d=q.d||[];if(q.d.includes(t))gain(()=>{q.d=q.d.filter(x=>x!==t)},el);else{const f=q.d.length>=q.x;if(f)return toast('Quête déjà accomplie.');gain(()=>q.d.push(t),el);if(q.d.length<q.x)toast('Noté pour aujourd\'hui. Touche encore pour annuler.')}},
  outil(d){const h=S.habits.find(x=>x.id===d.id);if(h.auto==='gym'){U.tab='gym';guard();render();scrollTo(0,0)}else if(h.auto==='journal'){U.tab='journal';guard();render();scrollTo(0,0)}else open_('outil',{id:h.id})},
- toolgo:toolGo,toolskip(){TO&&TO.skip()},toolok(){const id=U.sd.id,k=curK();close_();if(editable(k)&&!isDone(k,id))gain(()=>setHab(k,id,true))},
+ toolgo(){toolGo()},toolskip(){TO&&TO.skip()},toolok(){const id=U.sd.id,T=TO,k=T?.k||curK(),s=T&&T.h.tool==='timer'?Math.round(((T.t1||Date.now())-T.t0)/1000):0,ret=T?.ret||[];if(T)T.saved=1;close_();if(!editable(k))return;
+  gain(()=>{const d=day(k);if(s>=30){d.t=d.t||{};d.t[id]=(d.t[id]||0)+s}if(ret.length)d.r=[...(d.r||[]),...ret];if(!isDone(k,id))setHab(k,id,true);xpTemps(k,id)});
+  if(!U.sheet&&T&&(ret.length||(libre(T.h)&&s>=30)))open_('finoutil',{id,k})},
+ tpsfix(){const{id,k}=U.sd,v=Math.round(+$('#ft').value);if(!(v>=1&&v<=600))return toast('Écris une durée entre 1 et 600 minutes.');const d=day(k);d.t={...d.t,[id]:v*60};xpTemps(k,id);save();layer();toast('Durée corrigée.')},
  note(d){open_('note',{id:d.id})},savenote(){S.habits.find(x=>x.id===U.sd.id).note=$('#hn').value.trim();save();close_()},
  fermer(){if(U.sheet==='seance'){close_();return}if(['exo','remplacer','finir'].includes(U.sheet)&&S.gym.cur&&U.sd.ret){U.sheet='seance';U.sd={};layer();return}if(U.sheet==='page'&&U.sd.ret){U.sheet='jourj';U.sd={id:U.sd.ret};layer();return}if(U.sheet==='hab'){U.sheet='habs';U.sd={};layer();return}if(U.sheet==='habs'){open_('reglages');return}close_();if(!S.onb)open_('onb')},
  fond(d,el,e){if(e.target===el)A.fermer()},
@@ -364,6 +369,6 @@ addEventListener('resize',()=>drawScene());
 addEventListener('online',()=>{Lien.sync().catch(()=>{});if(Cloud.stale())Cloud.sync().catch(()=>{})});
 
 function rappel(){if(!Cloud.on()||S.codeok)return'';return`<div class="tip mt" style="margin-bottom:12px">Tout est sauvegardé automatiquement. Il reste à noter ton code, au cas où tu changes de téléphone. <button class="lk" data-a="reglages" data-s="svg">Voir mon code</button></div>`}
-load();leversJournal();S.habits.filter(h=>h.id==='boisson'||h.id==='repas').length&&recalc(today());jourVu=today();if(S.v>=2)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-render();if(!S.onb)open_('onb');(Cloud.code?Cloud.sync():Cloud.auto()).catch(()=>{}).finally(()=>{wakeStep();Jour.pages()});Lien.on()?Lien.sync().catch(()=>{}):Jour.auto();
+load();leversJournal();routinesJournal();S.habits.filter(h=>h.id==='boisson'||h.id==='repas').length&&recalc(today());jourVu=today();if(S.v>=2)try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+render();if(!S.onb)open_('onb');else try{const t=JSON.parse(localStorage.getItem('lifeos_tool'));if(t&&Date.now()-t.t0<108e5&&S.habits.some(h=>h.id===t.id)){open_('outil',{id:t.id});toolGo(t)}else garde(null)}catch(e){}(Cloud.code?Cloud.sync():Cloud.auto()).catch(()=>{}).finally(()=>{wakeStep();Jour.pages()});Lien.on()?Lien.sync().catch(()=>{}):Jour.auto();
 if('serviceWorker'in navigator&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!U.sheet)location.reload()})}
