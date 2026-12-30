@@ -135,7 +135,7 @@ const TOOLS = [
       semaine: txt("Un jour de la semaine concernée, AAAA-MM-JJ. Par défaut : la semaine en cours, ou la précédente du lundi au mercredi."),
       resume: txt('3 phrases maximum.'), marche: { type: 'array', items: { type: 'string' }, maxItems: 3 }, freine: { type: 'array', items: { type: 'string' }, maxItems: 3 },
       conseils: { type: 'array', items: { type: 'string' }, maxItems: 3, description: 'Conseils de comportement pour la semaine suivante.' },
-      quetes: { type: 'array', minItems: 1, maxItems: 3, description: 'Actions vérifiables à cocher, reliées à ses objectifs.', items: { type: 'object', additionalProperties: false, required: ['titre', 'pourquoi', 'fois'], properties: { titre: txt('8 mots maximum, commence par un verbe.'), pourquoi: txt('Une phrase.'), fois: { type: 'integer', minimum: 1, maximum: 7, description: 'Nombre de jours dans la semaine.' } } } },
+      quetes: { type: 'array', minItems: 1, maxItems: 3, description: "Actions vérifiables, reliées à ses objectifs. Chaque quête se coche toute seule dans l'app quand il coche la routine liée : choisis-la parmi ses routines existantes (identifiants donnés par app_lire).", items: { type: 'object', additionalProperties: false, required: ['titre', 'pourquoi', 'fois', 'routine'], properties: { routine: txt("Identifiant de la routine qui coche la quête (entre crochets dans app_lire, par exemple dodo ou medit), ou gym pour un nombre de séances, ou journal pour un nombre de pages."), titre: txt('8 mots maximum, commence par un verbe.'), pourquoi: txt('Une phrase.'), fois: { type: 'integer', minimum: 1, maximum: 7, description: 'Nombre de jours dans la semaine.' } } } },
       question: txt('Une question à creuser dans son journal.') } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: 'conseil_enregistrer', title: "Afficher un conseil dans l'app",
@@ -226,7 +226,7 @@ async function outil(a: Acces, nom: string, p: Record<string, any>): Promise<str
   }
   if (nom === 'bilan_enregistrer') {
     const js = new Date(auj + 'T12:00:00Z').getUTCDay(), w = lundi(vDate(p.semaine, js >= 1 && js <= 3 ? dec1(auj, -7) : auj)), resume = vTexte(p.resume);
-    const quetes = (Array.isArray(p.quetes) ? p.quetes : []).slice(0, 3).map((q: any) => ({ t: String(q?.titre ?? '').trim().slice(0, 120), p: String(q?.pourquoi ?? '').slice(0, 300), x: Math.min(7, Math.max(1, Math.round(+q?.fois) || 1)) })).filter((q: any) => q.t);
+    const quetes = (Array.isArray(p.quetes) ? p.quetes : []).slice(0, 3).map((q: any) => ({ t: String(q?.titre ?? '').trim().slice(0, 120), p: String(q?.pourquoi ?? '').slice(0, 300), x: Math.min(7, Math.max(1, Math.round(+q?.fois) || 1)), l: String(q?.routine ?? '').trim().slice(0, 40) })).filter((q: any) => q.t);
     if (!quetes.length) throw new Erreur('Ajoute au moins une quête avec un titre.');
     await vEcrire(a, 'bilan-' + w, { resume, marche: liste(p.marche, 3), freine: liste(p.freine, 3), conseils: liste(p.conseils, 3), question: String(p.question ?? '').slice(0, 500), quetes, alerte: false, ts: Date.now(), via: 'chat' });
     return `Bilan de la semaine du ${nomJour(w)} enregistré. Il apparaît dans Life OS, onglet Journal ; il peut y accepter les ${quetes.length} quêtes.`;

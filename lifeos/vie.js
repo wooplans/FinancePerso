@@ -32,7 +32,7 @@ const Vie={
   return{general:[`Commencé le ${S.created}`,`Niveau ${l.n} (${l.r}), ${xp()} XP`,`Série : ${s.n} jours, record ${s.best}, ${s.jk} joker(s)`,`Une journée est validée à ${S.goal} %`,`Jeûne : repas de ${hh(S.fast)} à ${hh(S.fast+8)}`,
     ...(wakeOn()?[`Réveil progressif : palier actuel ${hm2(S.wake.cur)}, objectif ${hm2(S.wake.goal)}, ${wakeTxt()} ; coucher visé ${hm2(bedOf())}`]:[]),
     `Programme de gym : ${Object.entries(S.gym.plan).map(([d,x])=>JL[d]+' '+S.gym.sess[x]?.n).join(', ')}`,...(S.gym.target?[`Poids visé : ${S.gym.target} kg`]:[]),
-    `Routines : ${S.habits.map(h=>nm(h)+(h.min?' '+h.min+' min':'')+(h.days?' ('+h.days.map(d=>JL[d]).join(' ')+')':'')).join(' ; ')}`],
+    `Routines (identifiant entre crochets) : ${S.habits.filter(h=>!h.qw).map(h=>nm(h)+' ['+h.id+']'+(h.min?' '+h.min+' min':'')+(h.days?' ('+h.days.map(d=>JL[d]).join(' ')+')':'')).join(' ; ')}`],
    jours:O,gym:S.gym.log.slice(-200).map(l=>({d:l.date,t:`${S.gym.sess[l.s]?.n||l.s}, ${l.min} min${l.bike?', venu à vélo':''} : ${Object.entries(l.ex).map(([i,x])=>`${EX[i]?.n||i} ${x.w?x.w+' kg ':''}${x.r.join('/')}${x.f?' ('+x.f+')':''}`).join(' ; ')}`})),
    poids:S.gym.body.map(b=>({d:b.d,kg:b.kg})),charges:Object.entries(S.gym.w).map(([i,w])=>`${EX[i]?.n||i} : départ ${w.start} kg, maintenant ${w.cur} kg`),
    objectifs:(S.objs||[]).filter(o=>o.st!=='supprime').map(o=>`[id ${o.id}] ${o.t} (${st[o.st]||'en cours'}${o.e?', échéance '+o.e:''})${o.p?' ; pourquoi : '+o.p:''}${o.a?' ; où il en est : '+o.a:''}`),

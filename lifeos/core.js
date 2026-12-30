@@ -73,7 +73,7 @@ const Ph={db:null,open(){return this.db||(this.db=new Promise((ok,ko)=>{const r=
  put(k,v){return this.tx('readwrite',s=>s.put(v,k))},get(k){return this.tx('readonly',s=>s.get(k))},del(k){return this.tx('readwrite',s=>s.delete(k))}};
 
 // ── Habitudes et journées
-const applies=(h,k)=>!h.days||h.days.includes(dow(k));
+const applies=(h,k)=>(!h.days||h.days.includes(dow(k)))&&(!h.qw||(k>=h.qw&&k<=plus(h.qw,6)));
 const habOf=(k,rt)=>S.habits.filter(h=>(!rt||h.rt===rt)&&applies(h,k));
 const day=k=>S.days[k]||(S.days[k]={c:{}});
 const isDone=(k,id)=>!!(S.days[k]&&S.days[k].c[id]);
@@ -117,10 +117,35 @@ function xp(){
 function level(x=xp()){let n=1;while(x>=need(n)){x-=need(n);n++}return{n,in:x,of:need(n),r:[...RANGS].reverse().find(r=>n>=r[0])[1]}}
 const RANGS=[[1,'Éveillé'],[3,'Marcheur'],[6,'Éclaireur'],[10,'Forgeron'],[15,'Guerrier'],[20,'Champion'],[30,'Maître'],[40,'Légende']];
 // ── Quêtes de la semaine
+// Chaque quête est reliée à une routine (ou à la gym, au journal) : elle se coche toute seule quand la routine est cochée.
+// Une quête sans routine correspondante devient une routine bonus du soir, visible seulement pendant sa semaine.
 const Q0=[{id:'g',t:'3 séances de gym',x:3,k:'gym'},{id:'j',t:'8 pages de journal',x:8,k:'journal'},{id:'n',t:'Une randonnée ou une grande marche',x:1,k:'main',d:[]}];
-const questsOf=w=>S.quests[w]||(S.quests[w]=JSON.parse(JSON.stringify(Q0)));
+const QLIEN=[[/\b(lit|couch|dodo|dormi)/i,'dodo'],[/m[ée]dit/i,'medit'],[/r[ée]veil|\blev(er|é)|debout/i,'reveil'],[/glac|froid/i,'froid'],[/wim\s*hof/i,'wim'],[/soleil/i,'soleil'],[/repas|manger|je[ûu]ne|d[îi]ner/i,'repas'],[/cacao|moringa|baobab|boisson/i,'boisson'],[/respir/i,'resp'],[/\blire\b|lecture|livre/i,'lire']];
+function lier(q,w){
+  if(q.k!=='main')return q;
+  const t=q.t||'',l=String(q.l||'').toLowerCase(),ok=id=>id==='lire'?S.habits.some(h=>h.id==='lm'||h.id==='ls'):S.habits.some(h=>h.id===id&&!h.qw);
+  if(l==='gym'||l==='journal'){q.k=l;return q}
+  const byL=l&&S.habits.find(h=>!h.qw&&(h.id===l||h.n.toLowerCase()===l));if(byL){q.k='hab';q.h=byL.id;return q}
+  const g=t.match(/(gym|s[ée]ance|muscu|salle).*avant\s*(\d{1,2})\s*h\s*(\d{2})?/i);if(g){q.k='gymh';q.m=+g[2]*60+(+g[3]||0);return q}
+  if(/\b(gym|muscu|s[ée]ances?\b)/i.test(t)){q.k='gym';return q}
+  if(/journal|[ée]cri(re|s)/i.test(t)){q.k='journal';return q}
+  for(const[re,id]of QLIEN)if(re.test(t)&&ok(id)){q.k='hab';q.h=id;return q}
+  const id='q_'+q.id;if(!S.habits.some(h=>h.id===id))S.habits.push({id,rt:'s',n:t,ic:'star',min:0,bonus:true,qw:w,note:q.p||''});
+  q.k='hab';q.h=id;return q;
+}
+const questsOf=w=>{if(!S.quests[w])S.quests[w]=JSON.parse(JSON.stringify(Q0));S.quests[w].forEach(q=>lier(q,w));return S.quests[w]};
 const inWeek=(k,w)=>k>=w&&k<=plus(w,6);
-function qDone(q,w){return q.k==='gym'?S.gym.log.filter(l=>inWeek(l.date,w)).length:q.k==='journal'?S.journal.filter(j=>inWeek(j.date,w)).length:(q.d||[]).length}
+const qJours=w=>[...Array(7)].map((_,i)=>plus(w,i));
+const finMin=l=>{const d=new Date(l.fin);return d.getHours()*60+d.getMinutes()};
+function qDone(q,w){
+  const m=new Set(q.d||[]);
+  if(q.k==='gym')return S.gym.log.filter(l=>inWeek(l.date,w)).length;
+  if(q.k==='journal')return S.journal.filter(j=>inWeek(j.date,w)).length;
+  if(q.k==='hab')return qJours(w).filter(k=>m.has(k)||(q.h==='lire'?isDone(k,'lm')||isDone(k,'ls'):isDone(k,q.h))).length;
+  if(q.k==='gymh')return qJours(w).filter(k=>m.has(k)||S.gym.log.some(l=>l.date===k&&l.fin&&finMin(l)<=q.m)).length;
+  return m.size;
+}
+const qLien=q=>q.k==='gym'?'Se coche à chaque séance de gym terminée':q.k==='journal'?'Se compte à chaque page de journal':q.k==='gymh'?`Se coche quand tu termines ta séance avant ${hm2(q.m)}`:q.k==='hab'?(h=>h?(h.qw?'Coche-la dans ta routine du soir':`Se coche avec « ${hn(h)} »`):q.h==='lire'?'Se coche avec ta lecture du matin ou du soir':'')(S.habits.find(x=>x.id===q.h)):'';
 // ── Badges
 function badges(){
   const s=streak(),L=S.gym.log,gain=Object.values(S.gym.w).reduce((a,w)=>a+Math.max(0,(w.cur||0)-(w.start||0)),0),cnt=id=>Object.values(S.days).filter(d=>d.c[id]).length;
